@@ -12,6 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Shared logic matches the TypeScript (golden vectors)
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log | grep -E "error:|failed|Executed|passed after" | tail -20
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -45,4 +50,6 @@ jobs:
         if: failure()
         with:
           name: build-log
-          path: build.log
+          path: |
+            build.log
+            test.log
