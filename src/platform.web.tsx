@@ -1,3 +1,5 @@
+import type { Bytes } from 'uni'
+
 // Preview (and vitest) stand-ins for platform.ts: one fake LG TV answers the search.
 // Nothing here touches the network.
 
@@ -40,4 +42,58 @@ export function httpGet(url: string, _seconds: number, onDone: (status: number, 
 
 export function logLine(text: string): void {
   console.log(`[tvmirror] ${text}`)
+}
+
+// The rest of the contract: the preview cannot open sockets or capture the screen.
+// Mirroring itself is tested in Node with tools/standin.ts.
+
+export function tcpListen(_port: number, _onAccept: (conn: number) => void, _onData: (conn: number, data: Bytes) => void, _onClose: (conn: number) => void): boolean {
+  return false
+}
+
+export function stopListening(): void {}
+
+export function tcpConnect(
+  _host: string,
+  _port: number,
+  _seconds: number,
+  onOpen: (conn: number) => void,
+  _onData: (conn: number, data: Bytes) => void,
+  _onClose: (conn: number) => void,
+): void {
+  setTimeout(() => onOpen(-1), 20)
+}
+
+export function tcpSend(_conn: number, _data: Bytes): void {}
+
+export function tcpBacklog(_conn: number): number {
+  return 0
+}
+
+export function tcpClose(_conn: number): void {}
+
+export function after(seconds: number, run: () => void): void {
+  setTimeout(run, seconds * 1000)
+}
+
+export function nowSeconds(): number {
+  return performance.now() / 1000
+}
+
+const store = new Map<string, string>()
+
+export function loadText(key: string): string | null {
+  return store.get(key) ?? null
+}
+
+export function saveText(key: string, value: string): void {
+  store.set(key, value)
+}
+
+export function requestKeyframe(): void {}
+
+export function setBitrate(_bitsPerSecond: number): void {}
+
+export function finishMirroring(message: string): void {
+  console.log(`[tvmirror] finished: ${message}`)
 }

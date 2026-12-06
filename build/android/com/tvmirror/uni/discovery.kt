@@ -144,11 +144,44 @@ fun findTvs(hosts: List<String>, seconds: Double, onDone: (List<TvInfo>) -> Unit
             locations = locations + listOf(location!!)
         }
     }, {
-        describeAll(locations, listOf<TvInfo>(), onDone)
+        describeAll(locations, listOf<TvInfo>(), { tvs ->
+            if (tvs.size.toDouble() > 0.0) {
+                onDone(tvs)
+            } else {
+                probeTvs(targets, 1.5, onDone)
+            }
+        })
     })
 }
 
-// src/discovery.ts:153
+// src/discovery.ts:161
+fun probeTvs(hosts: List<String>, seconds: Double, onDone: (List<TvInfo>) -> Unit) {
+    var pending: Double = hosts.size.toDouble()
+    var found: List<TvInfo> = listOf<TvInfo>()
+    if (pending == 0.0) {
+        onDone(listOf<TvInfo>())
+        return
+    }
+    for (host in hosts) {
+        tcpConnect(host, 3000.0, seconds, { conn ->
+            if (conn >= 0.0) {
+                tcpClose(conn)
+                val tv: TvInfo = TvInfo(name = "LG webOS TV", host = host, location = "", manufacturer = "LG")
+                found = found + listOf(tv)
+            }
+            pending = pending - 1.0
+            if (pending == 0.0) {
+                onDone(found)
+            }
+        }, { conn, data ->
+        
+        }, { conn ->
+        
+        })
+    }
+}
+
+// src/discovery.ts:183
 fun describeAll(locations: List<String>, found: List<TvInfo>, onDone: (List<TvInfo>) -> Unit) {
     if (locations.size.toDouble() == 0.0) {
         onDone(found)

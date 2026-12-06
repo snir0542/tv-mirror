@@ -62,9 +62,15 @@ var pointerReady: Boolean = false
 var clicks: Double = 0.0
 
 // src/mirror.ts:52
+var fullscreen: Boolean = false
+
+// src/mirror.ts:53
+var tvHost: String = ""
+
+// src/mirror.ts:54
 var generation: Double = 0.0
 
-// src/mirror.ts:60
+// src/mirror.ts:62
 fun mirrorStart(width: Double, height: Double, tv: Boolean) {
     if (running) {
         mirrorStop()
@@ -83,6 +89,8 @@ fun mirrorStart(width: Double, height: Double, tv: Boolean) {
     pointerBuf = emptyBytes()
     pointerReady = false
     clicks = 0.0
+    fullscreen = false
+    tvHost = ""
     val ip: String? = localIp()
     phoneIp = (if (ip != null) ip!! else "127.0.0.1")
     logLine("start ${uniString(width)}x${uniString(height)}, page at http://${phoneIp}:${uniString(PAGE_PORT)}/")
@@ -96,29 +104,40 @@ fun mirrorStart(width: Double, height: Double, tv: Boolean) {
         return
     }
     val last: String? = loadText("tvHost")
-    findTvs((if (last != null) listOf(last!!) else listOf<String>()), 1.5, fun(tvs: List<TvInfo>) {
+    if (last == null) {
+        searchAll(gen, null)
+        return
+    }
+    findTvs(listOf(last!!), 1.5, fun(tvs: List<TvInfo>) {
         if (!running || gen != generation) {
             return
         }
-        if (tvs.size.toDouble() > 0.0) {
-            connectTv(tvs[0])
-            return
+        val chosen: TvInfo? = pickTv(tvs, last!!)
+        if (chosen != null) {
+            val chosen = chosen!!
+            connectTv(chosen)
+        } else {
+            searchAll(gen, last!!)
         }
-        findTvs(listOf<String>(), 2.5, fun(all: List<TvInfo>) {
-            if (!running || gen != generation) {
-                return
-            }
-            val chosen: TvInfo? = pickTv(all, last)
-            if (chosen == null) {
-                finish("לא נמצאה טלוויזיה ברשת")
-            } else {
-                connectTv(chosen!!)
-            }
-        })
     })
 }
 
-// src/mirror.ts:114
+// src/mirror.ts:113
+fun searchAll(gen: Double, last: String?) {
+    findTvs(listOf<String>(), 2.5, fun(all: List<TvInfo>) {
+        if (!running || gen != generation) {
+            return
+        }
+        val chosen: TvInfo? = pickTv(all, last)
+        if (chosen == null) {
+            finish("לא נמצאה טלוויזיה ברשת")
+        } else {
+            connectTv(chosen!!)
+        }
+    })
+}
+
+// src/mirror.ts:128
 fun mirrorVideo(data: Bytes, host: Double, key: Boolean, sps: Bytes, pps: Bytes) {
     if (!running) {
         return
@@ -127,7 +146,7 @@ fun mirrorVideo(data: Bytes, host: Double, key: Boolean, sps: Bytes, pps: Bytes)
     apply(onVideo(session, f, sps, pps))
 }
 
-// src/mirror.ts:123
+// src/mirror.ts:137
 fun mirrorAudio(data: Bytes, host: Double) {
     if (!running) {
         return
@@ -135,7 +154,7 @@ fun mirrorAudio(data: Bytes, host: Double) {
     apply(onAudio(session, data, host))
 }
 
-// src/mirror.ts:130
+// src/mirror.ts:144
 fun mirrorStop() {
     if (!running) {
         return
@@ -154,19 +173,19 @@ fun mirrorStop() {
     logLine("stopped")
 }
 
-// src/mirror.ts:148
+// src/mirror.ts:162
 fun mirrorRunning(): Boolean {
     return running
 }
 
-// src/mirror.ts:154
+// src/mirror.ts:168
 fun finish(message: String) {
     logLine("finish: ${message}")
     mirrorStop()
     finishMirroring(message)
 }
 
-// src/mirror.ts:160
+// src/mirror.ts:174
 fun apply(step: Step) {
     session = step.state
     for (a in step.actions) {
@@ -174,7 +193,7 @@ fun apply(step: Step) {
     }
 }
 
-// src/mirror.ts:167
+// src/mirror.ts:181
 fun run(a: Action) {
     if (a.kind == "video" || a.kind == "audio") {
         if (pageConn >= 0.0) {
@@ -195,7 +214,7 @@ fun run(a: Action) {
     }
 }
 
-// src/mirror.ts:187
+// src/mirror.ts:201
 fun tick(gen: Double) {
     if (!running || gen != generation) {
         return
@@ -208,14 +227,14 @@ fun tick(gen: Double) {
     after(1.0, { tick(gen) })
 }
 
-// src/mirror.ts:199
+// src/mirror.ts:213
 fun sendPageText(text: String) {
     if (pageConn >= 0.0) {
         tcpSend(pageConn, frame(OP_TEXT, utf8(text), null))
     }
 }
 
-// src/mirror.ts:207
+// src/mirror.ts:221
 fun findConn(id: Double): PageConn? {
     for (c in conns) {
         if (c.id == id) {
@@ -225,7 +244,7 @@ fun findConn(id: Double): PageConn? {
     return null
 }
 
-// src/mirror.ts:216
+// src/mirror.ts:230
 fun storeConn(updated: PageConn) {
     var next: List<PageConn> = listOf<PageConn>()
     for (c in conns) {
@@ -234,18 +253,18 @@ fun storeConn(updated: PageConn) {
     conns = next
 }
 
-// src/mirror.ts:224
+// src/mirror.ts:238
 fun dropConn(id: Double) {
     conns = conns.filter({ c -> c.id != id })
 }
 
-// src/mirror.ts:228
+// src/mirror.ts:242
 fun onAccept(conn: Double) {
     val c: PageConn = PageConn(id = conn, buf = emptyBytes(), ws = false)
     conns = conns + listOf(c)
 }
 
-// src/mirror.ts:233
+// src/mirror.ts:247
 fun onPageData(conn: Double, data: Bytes) {
     val found: PageConn? = findConn(conn)
     if (found == null) {
@@ -304,7 +323,7 @@ fun onPageData(conn: Double, data: Bytes) {
     }
 }
 
-// src/mirror.ts:291
+// src/mirror.ts:305
 fun onPageFrame(conn: Double, f: WsFrame) {
     if (f.opcode == OP_TEXT) {
         onPageText(textOf(f.payload))
@@ -315,7 +334,7 @@ fun onPageFrame(conn: Double, f: WsFrame) {
     }
 }
 
-// src/mirror.ts:301
+// src/mirror.ts:315
 fun onPageText(text: String) {
     val type: String? = jsonText(text, "type")
     val now: Double = nowSeconds()
@@ -334,11 +353,8 @@ fun onPageText(text: String) {
         logLine("page stuck")
         apply(onStuck(session, now))
     } else if (type == "fullscreen") {
-        val on: Boolean = jsonText(text, "on") == "true"
-        logLine("page fullscreen: ${on}")
-        if (!on && clicks < 3.0) {
-            after(1.0, { click() })
-        }
+        fullscreen = jsonText(text, "on") == "true"
+        logLine("page fullscreen: ${fullscreen}")
     } else if (type == "error") {
         logLine("page error: ${text}")
     } else if (type == "stats") {
@@ -350,7 +366,7 @@ fun onPageText(text: String) {
     }
 }
 
-// src/mirror.ts:334
+// src/mirror.ts:345
 fun onPageClose(conn: Double) {
     dropConn(conn)
     if (conn != pageConn) {
@@ -367,9 +383,9 @@ fun onPageClose(conn: Double) {
     })
 }
 
-// src/mirror.ts:352
+// src/mirror.ts:363
 fun connectTv(tv: TvInfo) {
-    saveText("tvHost", tv.host)
+    tvHost = tv.host
     logLine("TV: ${tv.name} (${tv.host})")
     val gen: Double = generation
     tcpConnect(tv.host, 3000.0, 5.0, fun(conn: Double) {
@@ -396,14 +412,14 @@ fun connectTv(tv: TvInfo) {
     })
 }
 
-// src/mirror.ts:380
+// src/mirror.ts:391
 fun sendSsap(text: String) {
     if (ssapConn >= 0.0) {
         tcpSend(ssapConn, frame(OP_TEXT, utf8(text), randomBytes(4.0)))
     }
 }
 
-// src/mirror.ts:386
+// src/mirror.ts:397
 fun onSsapData(data: Bytes) {
     ssapBuf = concatBytes(listOf(ssapBuf, data))
     if (!ssapReady) {
@@ -430,13 +446,14 @@ fun onSsapData(data: Bytes) {
     }
 }
 
-// src/mirror.ts:412
+// src/mirror.ts:423
 fun onSsapText(text: String) {
     val r: SsapReply = parseSsap(text)
     if (r.kind == "prompt") {
         logLine("the TV is asking to allow this device")
     } else if (r.kind == "registered") {
         registered = true
+        saveText("tvHost", tvHost)
         if (r.clientKey != "") {
             saveText("clientKey", r.clientKey)
         }
@@ -451,7 +468,7 @@ fun onSsapText(text: String) {
     }
 }
 
-// src/mirror.ts:432
+// src/mirror.ts:445
 fun openPage() {
     sendSsap(openUrlMessage("open_1", "http://${phoneIp}:${uniString(PAGE_PORT)}/"))
     val gen: Double = generation
@@ -462,7 +479,7 @@ fun openPage() {
     })
 }
 
-// src/mirror.ts:443
+// src/mirror.ts:456
 fun connectPointer(url: String) {
     val target: List<String> = wsTarget(url)
     pointerKey = newKey()
@@ -490,11 +507,18 @@ fun connectPointer(url: String) {
     })
 }
 
-// src/mirror.ts:470
+// src/mirror.ts:487
 fun click() {
-    if (pointerConn >= 0.0 && pointerReady) {
-        clicks = clicks + 1.0
-        tcpSend(pointerConn, frame(OP_TEXT, utf8(clickText()), randomBytes(4.0)))
-        logLine("click ${uniString(clicks)}")
+    if (pointerConn < 0.0 || !pointerReady || fullscreen || clicks >= 3.0) {
+        return
     }
+    clicks = clicks + 1.0
+    tcpSend(pointerConn, frame(OP_TEXT, utf8(clickText()), randomBytes(4.0)))
+    logLine("click ${uniString(clicks)}")
+    val gen: Double = generation
+    after(2.0, {
+        if (running && gen == generation) {
+            click()
+        }
+    })
 }

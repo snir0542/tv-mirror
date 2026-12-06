@@ -49,6 +49,8 @@ let pointerBuf: Bytes = emptyBytes()
 let pointerKey = ''
 let pointerReady = false
 let clicks = 0
+let fullscreen = false
+let tvHost = ''
 let generation = 0
 
 // ---------------------------------------------------------------- entry points for the native hosts
@@ -75,6 +77,8 @@ export function mirrorStart(width: number, height: number, tv: boolean): void {
   pointerBuf = emptyBytes()
   pointerReady = false
   clicks = 0
+  fullscreen = false
+  tvHost = ''
   const ip = localIp()
   phoneIp = ip !== null ? ip : '127.0.0.1'
   logLine(`start ${width}x${height}, page at http://${phoneIp}:${PAGE_PORT}/`)
@@ -88,25 +92,35 @@ export function mirrorStart(width: number, height: number, tv: boolean): void {
     return
   }
   const last = loadText('tvHost')
-  findTvs(last !== null ? [last] : [], 1.5, (tvs) => {
+  if (last === null) {
+    searchAll(gen, null)
+    return
+  }
+  // The TV used last time, alone: quick. If it does not answer, search the whole network.
+  findTvs([last], 1.5, (tvs) => {
     if (!running || gen !== generation) {
       return
     }
-    if (tvs.length > 0) {
-      connectTv(tvs[0])
+    const chosen = pickTv(tvs, last)
+    if (chosen !== null) {
+      connectTv(chosen)
+    } else {
+      searchAll(gen, last)
+    }
+  })
+}
+
+function searchAll(gen: number, last: string | null): void {
+  findTvs([], 2.5, (all) => {
+    if (!running || gen !== generation) {
       return
     }
-    findTvs([], 2.5, (all) => {
-      if (!running || gen !== generation) {
-        return
-      }
-      const chosen = pickTv(all, last)
-      if (chosen === null) {
-        finish('לא נמצאה טלוויזיה ברשת')
-      } else {
-        connectTv(chosen)
-      }
-    })
+    const chosen = pickTv(all, last)
+    if (chosen === null) {
+      finish('לא נמצאה טלוויזיה ברשת')
+    } else {
+      connectTv(chosen)
+    }
   })
 }
 
@@ -316,11 +330,8 @@ function onPageText(text: string): void {
     logLine('page stuck')
     apply(onStuck(session, now))
   } else if (type === 'fullscreen') {
-    const on = jsonText(text, 'on') === 'true'
-    logLine(`page fullscreen: ${on}`)
-    if (!on && clicks < 3) {
-      after(1, () => click())
-    }
+    fullscreen = jsonText(text, 'on') === 'true'
+    logLine(`page fullscreen: ${fullscreen}`)
   } else if (type === 'error') {
     logLine(`page error: ${text}`)
   } else if (type === 'stats') {
@@ -350,7 +361,7 @@ function onPageClose(conn: number): void {
 // ---------------------------------------------------------------- the TV (SSAP on port 3000)
 
 function connectTv(tv: TvInfo): void {
-  saveText('tvHost', tv.host)
+  tvHost = tv.host
   logLine(`TV: ${tv.name} (${tv.host})`)
   const gen = generation
   tcpConnect(tv.host, 3000, 5, (conn) => {
@@ -415,6 +426,8 @@ function onSsapText(text: string): void {
     logLine('the TV is asking to allow this device')
   } else if (r.kind === 'registered') {
     registered = true
+    // Remember the TV only once it has accepted us.
+    saveText('tvHost', tvHost)
     if (r.clientKey !== '') {
       saveText('clientKey', r.clientKey)
     }
@@ -467,10 +480,21 @@ function connectPointer(url: string): void {
   })
 }
 
+/**
+ * Clicks so the page can go full screen. The page reports full screen only when it changes,
+ * so a click that did nothing sends nothing back: click again every 2 s, three times at most.
+ */
 function click(): void {
-  if (pointerConn >= 0 && pointerReady) {
-    clicks = clicks + 1
-    tcpSend(pointerConn, frame(OP_TEXT, utf8(clickText()), randomBytes(4)))
-    logLine(`click ${clicks}`)
+  if (pointerConn < 0 || !pointerReady || fullscreen || clicks >= 3) {
+    return
   }
+  clicks = clicks + 1
+  tcpSend(pointerConn, frame(OP_TEXT, utf8(clickText()), randomBytes(4)))
+  logLine(`click ${clicks}`)
+  const gen = generation
+  after(2, () => {
+    if (running && gen === generation) {
+      click()
+    }
+  })
 }

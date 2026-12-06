@@ -6,7 +6,7 @@
 // points (LOCATION) at a device description, which has the TV's name and maker.
 
 import { headerValue } from './http'
-import { httpGet, localIp, udpSearch } from './platform'
+import { httpGet, localIp, tcpClose, tcpConnect, udpSearch } from './platform'
 
 export interface TvInfo {
   name: string
@@ -146,8 +146,38 @@ export function findTvs(hosts: string[], seconds: number, onDone: (tvs: TvInfo[]
       locations = [...locations, location]
     }
   }, () => {
-    describeAll(locations, [], onDone)
+    describeAll(locations, [], (tvs) => {
+      if (tvs.length > 0) {
+        onDone(tvs)
+      } else {
+        // Nothing answered M-SEARCH: a webOS TV still accepts TCP on its control port.
+        probeTvs(targets, 1.5, onDone)
+      }
+    })
   })
+}
+
+/** Hosts that accept a TCP connection on LG's control port (3000): webOS TVs. */
+export function probeTvs(hosts: string[], seconds: number, onDone: (tvs: TvInfo[]) => void): void {
+  let pending = hosts.length
+  let found: TvInfo[] = []
+  if (pending === 0) {
+    onDone([])
+    return
+  }
+  for (const host of hosts) {
+    tcpConnect(host, 3000, seconds, (conn) => {
+      if (conn >= 0) {
+        tcpClose(conn)
+        const tv: TvInfo = { name: 'LG webOS TV', host: host, location: '', manufacturer: 'LG' }
+        found = [...found, tv]
+      }
+      pending = pending - 1
+      if (pending === 0) {
+        onDone(found)
+      }
+    }, (conn, data) => {}, (conn) => {})
+  }
 }
 
 function describeAll(locations: string[], found: TvInfo[], onDone: (tvs: TvInfo[]) => void): void {

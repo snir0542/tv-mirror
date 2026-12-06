@@ -210,31 +210,83 @@ func findTvs(_ hosts: [String], _ seconds: Double, _ onDone: @escaping ([TvInfo]
 #sourceLocation(file: "src/discovery.ts", line: 142)
     }, {
 #sourceLocation(file: "src/discovery.ts", line: 149)
-        describeAll(locations, [], onDone)
+        describeAll(locations, [], { tvs in
+#sourceLocation(file: "src/discovery.ts", line: 150)
+            if Double(tvs.count) > 0 {
+#sourceLocation(file: "src/discovery.ts", line: 151)
+                onDone(tvs)
+            } else {
+#sourceLocation(file: "src/discovery.ts", line: 154)
+                probeTvs(targets, 1.5, onDone)
+            }
+#sourceLocation(file: "src/discovery.ts", line: 149)
+        })
 #sourceLocation(file: "src/discovery.ts", line: 148)
     })
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 153)
-func describeAll(_ locations: [String], _ found: [TvInfo], _ onDone: @escaping ([TvInfo]) -> Void) {
-#sourceLocation(file: "src/discovery.ts", line: 154)
-    if Double(locations.count) == 0 {
-#sourceLocation(file: "src/discovery.ts", line: 155)
-        onDone(found)
-#sourceLocation(file: "src/discovery.ts", line: 156)
+#sourceLocation(file: "src/discovery.ts", line: 161)
+func probeTvs(_ hosts: [String], _ seconds: Double, _ onDone: @escaping ([TvInfo]) -> Void) {
+#sourceLocation(file: "src/discovery.ts", line: 162)
+    var pending: Double = Double(hosts.count)
+#sourceLocation(file: "src/discovery.ts", line: 163)
+    var found: [TvInfo] = []
+#sourceLocation(file: "src/discovery.ts", line: 164)
+    if pending == 0 {
+#sourceLocation(file: "src/discovery.ts", line: 165)
+        onDone([])
+#sourceLocation(file: "src/discovery.ts", line: 166)
         return
     }
-#sourceLocation(file: "src/discovery.ts", line: 158)
+#sourceLocation(file: "src/discovery.ts", line: 168)
+    for host in hosts {
+#sourceLocation(file: "src/discovery.ts", line: 169)
+        tcpConnect(host, 3000, seconds, { conn in
+#sourceLocation(file: "src/discovery.ts", line: 170)
+            if conn >= 0 {
+#sourceLocation(file: "src/discovery.ts", line: 171)
+                tcpClose(conn)
+#sourceLocation(file: "src/discovery.ts", line: 172)
+                let tv: TvInfo = TvInfo(name: "LG webOS TV", host: host, location: "", manufacturer: "LG")
+#sourceLocation(file: "src/discovery.ts", line: 173)
+                found = found + [tv]
+            }
+#sourceLocation(file: "src/discovery.ts", line: 175)
+            pending = pending - 1
+#sourceLocation(file: "src/discovery.ts", line: 176)
+            if pending == 0 {
+#sourceLocation(file: "src/discovery.ts", line: 177)
+                onDone(found)
+            }
+#sourceLocation(file: "src/discovery.ts", line: 169)
+        }, { conn, data in
+        
+        }, { conn in
+        
+        })
+    }
+}
+
+#sourceLocation(file: "src/discovery.ts", line: 183)
+func describeAll(_ locations: [String], _ found: [TvInfo], _ onDone: @escaping ([TvInfo]) -> Void) {
+#sourceLocation(file: "src/discovery.ts", line: 184)
+    if Double(locations.count) == 0 {
+#sourceLocation(file: "src/discovery.ts", line: 185)
+        onDone(found)
+#sourceLocation(file: "src/discovery.ts", line: 186)
+        return
+    }
+#sourceLocation(file: "src/discovery.ts", line: 188)
     let location: String = locations[0]
-#sourceLocation(file: "src/discovery.ts", line: 159)
+#sourceLocation(file: "src/discovery.ts", line: 189)
     let rest: [String] = Array(locations[Int(1)..<locations.count])
-#sourceLocation(file: "src/discovery.ts", line: 160)
+#sourceLocation(file: "src/discovery.ts", line: 190)
     httpGet(location, 3, { status, body in
-#sourceLocation(file: "src/discovery.ts", line: 161)
+#sourceLocation(file: "src/discovery.ts", line: 191)
         let tv: TvInfo? = status == 200 ? parseDescription(body, location) : nil
-#sourceLocation(file: "src/discovery.ts", line: 162)
+#sourceLocation(file: "src/discovery.ts", line: 192)
         describeAll(rest, tv != nil ? found + [tv!] : found, onDone)
-#sourceLocation(file: "src/discovery.ts", line: 160)
+#sourceLocation(file: "src/discovery.ts", line: 190)
     })
 }
 
