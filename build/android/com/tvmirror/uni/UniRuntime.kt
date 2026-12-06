@@ -128,6 +128,22 @@ fun sliceBytes(b: Bytes, start: Double, end: Double): Bytes {
     return if (e > a) b.copyOfRange(a, e) else ByteArray(0)
 }
 
+fun xorBytes(data: Bytes, mask: Bytes): Bytes {
+    if (mask.isEmpty()) return data.copyOf()
+    return ByteArray(data.size) { i -> (data[i].toInt() xor mask[i % mask.size].toInt()).toByte() }
+}
+
+fun indexOfBytes(b: Bytes, pattern: Bytes, from: Double): Double {
+    var i = if (from.isNaN() || from < 0) 0 else from.toInt()
+    while (i + pattern.size <= b.size) {
+        var j = 0
+        while (j < pattern.size && b[i + j] == pattern[j]) j++
+        if (j == pattern.size) return i.toDouble()
+        i++
+    }
+    return -1.0
+}
+
 fun textOf(b: Bytes): String = String(b, Charsets.UTF_8)
 
 private val HEX = "0123456789abcdef".toCharArray()

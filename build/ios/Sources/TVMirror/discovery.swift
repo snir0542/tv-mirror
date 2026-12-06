@@ -16,7 +16,7 @@ let SEARCH_TARGETS: [String] = ["urn:schemas-upnp-org:device:MediaRenderer:1", "
 #sourceLocation(file: "src/discovery.ts", line: 20)
 func searchMessage(_ target: String) -> String {
 #sourceLocation(file: "src/discovery.ts", line: 21)
-    return "M-SEARCH * HTTP/1.1\nHOST: 239.255.255.250:1900\nMAN: \"ssdp:discover\"\nMX: 1\nST: \(target)\n\n"
+    return "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: \(target)\r\n\r\n"
 }
 
 #sourceLocation(file: "src/discovery.ts", line: 25)

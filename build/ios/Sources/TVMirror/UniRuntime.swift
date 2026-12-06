@@ -138,6 +138,24 @@ func sliceBytes(_ b: Bytes, _ start: Double, _ end: Double) -> Bytes {
     return e > a ? Array(b[a..<e]) : []
 }
 
+func xorBytes(_ data: Bytes, _ mask: Bytes) -> Bytes {
+    if mask.isEmpty { return data }
+    var out = data
+    for i in 0..<out.count { out[i] ^= mask[i % mask.count] }
+    return out
+}
+
+func indexOfBytes(_ b: Bytes, _ pattern: Bytes, _ from: Double) -> Double {
+    var i = max(0, Int(from.isFinite ? from : 0))
+    while i + pattern.count <= b.count {
+        var j = 0
+        while j < pattern.count && b[i + j] == pattern[j] { j += 1 }
+        if j == pattern.count { return Double(i) }
+        i += 1
+    }
+    return -1
+}
+
 func textOf(_ b: Bytes) -> String { String(decoding: b, as: UTF8.self) }
 
 func hexOf(_ b: Bytes) -> String { b.map { String(format: "%02x", $0) }.joined() }
