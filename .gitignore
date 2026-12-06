@@ -1,0 +1,20 @@
+node_modules/
+.vite/
+dist/
+*.log
+# Android (Gradle outputs, local SDK path, signing keys)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks
+# iOS (XcodeGen output and local builds)
+ios/*.xcodeproj
+ios/Generated/
+ios/DerivedData/
+*.ipa
+Payload/
+# Stand-in and test scratch
+tools/.out/
+test/.tmp/

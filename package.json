@@ -1,0 +1,26 @@
+{
+  "name": "tv-mirror",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "vite",
+    "check": "uni check",
+    "test": "vitest run",
+    "build": "uni build ios && uni build android",
+    "android": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/android.ps1 assembleDebug"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "uni": "*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.0"
+  }
+}

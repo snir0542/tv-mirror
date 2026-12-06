@@ -1,0 +1,13 @@
+# Uni app manifest. One TypeScript codebase, two native apps:
+#   uni build ios      -> build/ios/Sources/TVMirror/*.swift    (compiled by ios/project.yml in GitHub Actions)
+#   uni build android  -> build/android/com/tvmirror/uni/*.kt   (compiled by android/ with Gradle on the PC)
+
+name = "TV Mirror"
+module = "TVMirror"
+root = "MirrorScreen"
+
+[ios]
+bundle_id = "com.tvmirror.uni"
+
+[android]
+package = "com.tvmirror.uni"
