@@ -240,3 +240,40 @@ All calls into `mirror.ts` happen on one serial queue: a `DispatchQueue` on iOS,
 - **Phones and TV are unavailable to the developer.** Mitigation: the stand-in tests the logic and the page; the device checklist goes to the user.
 - **The SPS/PPS of the filler and the live encoder differ.** Mitigation: send the init segment again at each splice, at the same resolution.
 - **Android 14+ allows one VirtualDisplay per consent, and the consent is shown again on every start.** Accepted.
+
+## As built (2026-12-06)
+
+**Differences from the design above:**
+- **Filler:** 4.0 s of black (120 frames), not 4.5 s.
+- **Threading:** all shared code runs on the main thread on both phones; there is no separate serial queue.
+- **Timeline:** the timeline arithmetic lives in `session.ts` (there is no `timeline.ts`).
+- **Still screens:** some encoders send nothing while the screen is still (the Android emulator did). `onIdle` then:
+  - starts live from the latest keyframe
+  - flushes a stalled GOP
+  - repeats the last GOP, at most 0.25 s ahead of real time
+  - fills audio silence every 0.2 s
+- **Underruns:** the page drops what it buffered past its playhead, and the phone refills from that position, so a stall cannot add delay.
+- **Discovery fallback:** when nothing answers `M-SEARCH`, any host that accepts TCP 3000 counts as an LG TV.
+- **TV choice:** `pickTv` is used on every path, and the TV is saved only after the pairing succeeds.
+
+**Verified:**
+- On the PC:
+  - shared logic (29 tests)
+  - golden vectors: TS = generated Kotlin (JUnit) = generated Swift (`swift test` in CI)
+  - Node stand-in, played in desktop Chrome
+- On the Android emulator (Android 15), the app:
+  - runs and searches
+  - goes through MediaProjection consent
+  - pairs with `tools/fake-tv.ts`, opens the page and clicks
+  - streams the emulator screen to desktop Chrome, 1080p with the phone letterboxed
+- In CI: the IPA builds (app + broadcast extension).
+
+**Not verified:**
+- a real iPhone, a real Android phone, the LG TV
+- app audio
+- the iOS landscape rotation direction
+- 10-minute stability
+
+**Known issues:**
+- **Delay after a stall:** in the emulator test, after a stall during a still-to-motion change, the delay settled at about 3.2 s rather than about 1.5 s.
+- **Slow search on the emulator:** the TV search took about 16 s there, because the UDP sends are slow under the emulator's network.
