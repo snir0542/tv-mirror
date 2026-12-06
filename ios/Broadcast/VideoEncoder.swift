@@ -57,7 +57,7 @@ final class VideoEncoder {
         transfer = t
 
         var r: VTPixelRotationSession?
-        VTPixelRotationSessionCreate(allocator: nil, pixelRotationSessionOut: &r)
+        VTPixelRotationSessionCreate(nil, &r)
         rotation = r
 
         let attributes: [String: Any] = [
@@ -103,7 +103,7 @@ final class VideoEncoder {
             }
             let angle = orientation == 6 ? kVTRotation_CW90 : kVTRotation_CCW90
             VTSessionSetProperty(rotation, key: kVTPixelRotationPropertyKey_Rotation, value: angle)
-            if let rotated, VTPixelRotationSessionRotateImage(rotation, from: image, to: rotated) == noErr {
+            if let rotated, VTPixelRotationSessionRotateImage(rotation, image, rotated) == noErr {
                 source = rotated
             }
         }
