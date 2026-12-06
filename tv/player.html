@@ -1,0 +1,159 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>TV Mirror</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+  #status { position: absolute; left: 48px; bottom: 40px; color: #9aa; font: 28px sans-serif; direction: rtl; }
+</style>
+</head>
+<body>
+<video id="video" autoplay></video>
+<div id="status">מתחבר לטלפון…</div>
+<script>
+// The TV page of tv-mirror. ES5 only: LG webOS 3.5 runs Chrome 38.
+// One WebSocket from the phone: binary messages are [track byte, fMP4 bytes] for the
+// video (0) or audio (1) SourceBuffer; text messages are JSON.
+(function () {
+  var VIDEO = 'video/mp4; codecs="avc1.4d4028"';
+  var AUDIO = 'audio/mp4; codecs="mp4a.40.2"';
+  var video = document.getElementById('video');
+  var status = document.getElementById('status');
+  var ws = null, ms = null, buffers = [null, null], queues = [[], []];
+  var lead = 1.0, wentLive = false, stalled = false, lastPos = -1, frozenSince = 0, lastStats = 0, lastTrim = 0;
+
+  function say(text) {
+    status.textContent = text;
+    status.style.display = text ? 'block' : 'none';
+  }
+
+  function send(obj) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+  }
+
+  function bufferedEnd(b) {
+    try {
+      return b && b.buffered.length ? b.buffered.end(b.buffered.length - 1) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function pump(k) {
+    var b = buffers[k];
+    if (!b || b.updating || !queues[k].length) return;
+    try {
+      b.appendBuffer(queues[k].shift());
+    } catch (e) {
+      send({ type: 'error', what: 'append ' + (e.name || e) });
+    }
+  }
+
+  function setup() {
+    queues = [[], []];
+    buffers = [null, null];
+    wentLive = false;
+    ms = new MediaSource();
+    video.src = URL.createObjectURL(ms);
+    ms.addEventListener('sourceopen', function () {
+      buffers[0] = ms.addSourceBuffer(VIDEO);
+      buffers[1] = ms.addSourceBuffer(AUDIO);
+      buffers[0].addEventListener('updateend', function () { pump(0); });
+      buffers[1].addEventListener('updateend', function () { pump(1); });
+      pump(0);
+      pump(1);
+    });
+  }
+
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = function () {
+      say('מתחיל…');
+      setup();
+      send({ type: 'hello', mse: !!(window.MediaSource && MediaSource.isTypeSupported(VIDEO)), ua: navigator.userAgent });
+    };
+    ws.onmessage = function (e) {
+      if (typeof e.data === 'string') {
+        var m = JSON.parse(e.data);
+        if (m.type === 'config') lead = m.lead;
+        if (m.type === 'bye') say('השיקוף הופסק');
+        return;
+      }
+      var bytes = new Uint8Array(e.data);
+      var k = bytes[0];
+      if (k !== 0 && k !== 1) return;
+      queues[k].push(bytes.subarray(1));
+      pump(k);
+    };
+    ws.onclose = function () {
+      say('החיבור לטלפון נסגר');
+      setTimeout(connect, 2000);
+    };
+  }
+
+  // Full screen needs a user gesture; the phone "clicks" through the TV's pointer socket.
+  function goFullscreen() {
+    var el = document.documentElement;
+    var request = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+    if (request) request.call(el);
+  }
+  document.addEventListener('keydown', goFullscreen);
+  document.addEventListener('click', goFullscreen);
+  function onFullscreenChange() {
+    send({ type: 'fullscreen', on: !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen) });
+  }
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+
+  video.addEventListener('playing', function () { say(''); stalled = false; });
+
+  setInterval(function () {
+    if (!buffers[0] || !buffers[1]) return;
+    var now = Date.now();
+    var t = video.currentTime;
+    var ahead = Math.min(bufferedEnd(buffers[0]), bufferedEnd(buffers[1])) - t;
+    if (video.paused && ahead > 3.2) video.play();
+    var playing = !video.paused && video.readyState >= 3;
+    // The filler is running out: ask the phone to splice the live stream in.
+    if (playing && !wentLive && ahead <= lead && t > 0) {
+      wentLive = true;
+      send({ type: 'golive', v: bufferedEnd(buffers[0]), a: bufferedEnd(buffers[1]) });
+    }
+    // Stalled with nothing buffered: the phone refills, and we go live again after that.
+    if (wentLive && !stalled && ahead < 0.1 && video.readyState < 3) {
+      stalled = true;
+      wentLive = false;
+      send({ type: 'underrun', pos: t });
+    }
+    // Frozen while data is buffered: rebuild the player and start a new timeline.
+    if (t !== lastPos || video.paused) {
+      lastPos = t;
+      frozenSince = now;
+    } else if (now - frozenSince > 5000 && ahead > 1) {
+      frozenSince = now;
+      setup();
+      send({ type: 'stuck', pos: t });
+    }
+    if (now - lastStats > 500) {
+      lastStats = now;
+      send({ type: 'stats', pos: t, lag: ahead });
+    }
+    // Drop media more than 10 s behind, so the TV's memory stays flat.
+    if (now - lastTrim > 10000 && t > 15) {
+      lastTrim = now;
+      for (var k = 0; k < 2; k++) {
+        if (buffers[k] && !buffers[k].updating) {
+          try { buffers[k].remove(0, t - 10); } catch (e) {}
+        }
+      }
+    }
+  }, 250);
+
+  connect();
+})();
+</script>
+</body>
+</html>
