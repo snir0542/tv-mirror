@@ -45,6 +45,14 @@ export interface Session {
   lead: number
   bitrate: number
   gop: Frame[]
+  /** The last GOP sent, repeated while the encoder sends nothing. */
+  lastGop: Sample[]
+  lastVideoHost: number
+  /** The latest keyframe from the encoder, in any phase. */
+  recentKey: Bytes
+  hasRecentKey: boolean
+  /** Host time the last live video fragment was sent; -1 right after golive. */
+  lastSent: number
   framesSinceSplice: number
   liveInitSent: boolean
   sps: Bytes
@@ -93,7 +101,7 @@ export function simpleAction(kind: string, value: number, text: string): Action 
 export function newSession(width: number, height: number, now: number): Session {
   const s: Session = {
     phase: 'wait', width: width, height: height, videoPos: 0, audioPos: 0, videoSeq: 0, audioSeq: 0, offset: 0,
-    hasOffset: false, lead: START_LEAD, bitrate: START_BITRATE, gop: [], framesSinceSplice: 0, liveInitSent: false,
+    hasOffset: false, lead: START_LEAD, bitrate: START_BITRATE, gop: [], lastGop: [], lastVideoHost: now, recentKey: emptyBytes(), hasRecentKey: false, lastSent: -1, framesSinceSplice: 0, liveInitSent: false,
     sps: emptyBytes(), pps: emptyBytes(), audioPending: [], audioPendingPos: 0, stuckInARow: 0,
     lastTrouble: now, lastRamp: now,
   }
@@ -140,6 +148,7 @@ function filler(state: Session): Step {
   }
   s.phase = 'filler'
   s.gop = []
+  s.lastGop = []
   s.audioPending = []
   s.hasOffset = false
   s.liveInitSent = false
@@ -172,6 +181,7 @@ export function onGolive(state: Session): Step {
   s.hasOffset = false
   s.framesSinceSplice = 0
   s.liveInitSent = false
+  s.lastSent = -1
   return { state: s, actions: [simpleAction('keyframe', 0, ''), simpleAction('log', 0, 'golive')] }
 }
 
@@ -200,15 +210,85 @@ function flushGop(state: Session, endHost: number): Step {
     s.videoPos = s.videoPos + x.duration
   }
   s.gop = []
+  s.lastGop = samples
+  s.lastSent = endHost
   return { state: s, actions: [videoAction(frag)] }
+}
+
+/**
+ * No frame for a while: some encoders send nothing while the screen is still. Send what is
+ * pending, then repeat the last whole GOP (it starts with a keyframe, so it decodes on its
+ * own and shows the same still picture), so the TV never runs dry.
+ */
+export function onIdle(state: Session, now: number): Step {
+  let s = state
+  if (s.phase !== 'live') {
+    return { state: s, actions: [] }
+  }
+  if (s.lastSent < 0) {
+    // The first tick after golive: start counting from here.
+    s.lastSent = now
+    return { state: s, actions: [] }
+  }
+  // Audio: silence where the capture sent nothing, so audio never holds playback back.
+  let actions: Action[] = []
+  if (s.hasOffset && s.liveInitSent) {
+    const filled = fillSilence(s, now - s.offset - 0.3)
+    s = filled.state
+    actions = filled.actions
+  }
+  if (now - s.lastSent < 0.4) {
+    return { state: s, actions: actions }
+  }
+  // Live, but no keyframe has come since golive: start from the latest keyframe seen before.
+  if (!s.hasOffset && s.hasRecentKey) {
+    s.offset = now - s.videoPos / VIDEO_TIMESCALE
+    s.hasOffset = true
+    s.liveInitSent = true
+    const start: Sample = { data: s.recentKey, duration: VIDEO_TIMESCALE / 2, key: true }
+    s.lastGop = [start]
+    s.videoSeq = s.videoSeq + 1
+    const frag = fragment(s.videoSeq, s.videoPos, s.lastGop)
+    s.videoPos = s.videoPos + start.duration
+    s.lastSent = now
+    const init = videoInit(s.sps, s.pps, s.width, s.height)
+    return { state: s, actions: [...actions, videoAction(init), videoAction(frag), simpleAction('keyframe', 0, '')] }
+  }
+  if (!s.hasOffset || !s.liveInitSent) {
+    return { state: s, actions: actions }
+  }
+  // The encoder stopped in the middle of a GOP: send what there is.
+  if (s.gop.length > 0 && now - s.lastVideoHost >= 0.4) {
+    const flushed = flushGop(s, now)
+    let after = flushed.state
+    after.framesSinceSplice = 0
+    return { state: after, actions: [...actions, ...flushed.actions, simpleAction('keyframe', 0, '')] }
+  }
+  // Nothing sent for a while (a still screen, or frames dropped while waiting for a keyframe):
+  // repeat the last GOP, but never run more than a little ahead of real time.
+  if (s.gop.length > 0 || s.lastGop.length === 0 || s.videoPos / VIDEO_TIMESCALE > now - s.offset + 0.25) {
+    return { state: s, actions: actions }
+  }
+  s.videoSeq = s.videoSeq + 1
+  const frag = fragment(s.videoSeq, s.videoPos, s.lastGop)
+  for (const x of s.lastGop) {
+    s.videoPos = s.videoPos + x.duration
+  }
+  s.lastSent = now
+  // When frames come back, send a short first GOP again, as after golive.
+  s.framesSinceSplice = 0
+  return { state: s, actions: [...actions, videoAction(frag), simpleAction('keyframe', 0, '')] }
 }
 
 /** A frame from the encoder (AVCC). A keyframe carries the current SPS and PPS. */
 export function onVideo(state: Session, frame: Frame, sps: Bytes, pps: Bytes): Step {
   let s = state
+  s.lastVideoHost = frame.host
   if (frame.key) {
     s.sps = sps
     s.pps = pps
+    s.recentKey = frame.data
+    s.hasRecentKey = true
   }
   if (s.phase !== 'live') {
     return { state: s, actions: [] }
@@ -305,10 +385,18 @@ export function onAudio(state: Session, data: Bytes, host: number): Step {
 }
 
 /** The page stalled: freeze-frame filler again from where the timeline is, a longer lead, a lower bitrate. */
-export function onUnderrun(state: Session, now: number): Step {
+export function onUnderrun(state: Session, now: number, pos: number): Step {
   let s = state
   if (s.phase !== 'live' && s.phase !== 'filler') {
     return { state: s, actions: [] }
+  }
+  // The page dropped what it had buffered after `pos` (one track may have stalled while the
+  // other was ahead); refill from there, so a stall never adds delay.
+  if (pos >= 0 && pos * VIDEO_TIMESCALE < s.videoPos) {
+    s.videoPos = Math.round(pos * VIDEO_TIMESCALE)
+  }
+  if (pos >= 0 && pos * AUDIO_TIMESCALE < s.audioPos) {
+    s.audioPos = Math.round(pos * AUDIO_TIMESCALE)
   }
   s.lead = Math.min(s.lead + 0.5, MAX_LEAD)
   s.bitrate = Math.max(Math.round(s.bitrate / 2), MIN_BITRATE)

@@ -6,7 +6,7 @@
 // the page in the TV's browser, then runs the session (session.ts) and carries out its
 // actions over the page's WebSocket.
 
-import { ascii, byteLength, concatBytes, emptyBytes, jsonText, randomBytes, sliceBytes, textOf, u8, utf8, type Bytes } from 'uni'
+import { ascii, byteLength, concatBytes, emptyBytes, jsonNumber, jsonText, randomBytes, sliceBytes, textOf, u8, utf8, type Bytes } from 'uni'
 import { findTvs, pickTv, type TvInfo } from './discovery'
 import { headLength, parseRequestHead, responseHead } from './http'
 import { PAGE_HTML } from './page'
@@ -15,7 +15,7 @@ import {
   tcpBacklog, tcpClose, tcpConnect, tcpListen, tcpSend,
 } from './platform'
 import {
-  newSession, onAudio, onBacklog, onGolive, onHello, onPageClosed, onStuck, onTick, onUnderrun, onVideo,
+  newSession, onAudio, onBacklog, onGolive, onHello, onIdle, onPageClosed, onStuck, onTick, onUnderrun, onVideo,
   type Action, type Frame, type Session, type Step,
 } from './session'
 import { clickText, openUrlMessage, parseSsap, pointerSocketMessage, registerMessage, wsTarget } from './ssap'
@@ -88,6 +88,7 @@ export function mirrorStart(width: number, height: number, tv: boolean): void {
   }
   const gen = generation
   after(1, () => tick(gen))
+  after(0.2, () => idle(gen))
   if (!withTv) {
     return
   }
@@ -210,6 +211,15 @@ function tick(gen: number): void {
   after(1, () => tick(gen))
 }
 
+/** Five times a second: keep the TV fed while the encoder sends nothing (a still screen). */
+function idle(gen: number): void {
+  if (!running || gen !== generation) {
+    return
+  }
+  apply(onIdle(session, nowSeconds()))
+  after(0.2, () => idle(gen))
+}
+
 function sendPageText(text: string): void {
   if (pageConn >= 0) {
     tcpSend(pageConn, frame(OP_TEXT, utf8(text), null))
@@ -325,7 +335,8 @@ function onPageText(text: string): void {
     apply(onGolive(session))
   } else if (type === 'underrun') {
     logLine(`page underrun: ${text}`)
-    apply(onUnderrun(session, now))
+    const pos = jsonNumber(text, 'pos')
+    apply(onUnderrun(session, now, pos !== null ? pos : -1))
   } else if (type === 'stuck') {
     logLine('page stuck')
     apply(onStuck(session, now))

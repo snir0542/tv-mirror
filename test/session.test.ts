@@ -2,7 +2,7 @@ import { ascii, byteAt, bytesFromBase64, textOf, sliceBytes, emptyBytes, type By
 import { describe, expect, it } from 'vitest'
 import { filler1080, SILENT_AAC_FRAME } from '../src/filler'
 import {
-  newSession, onAudio, onGolive, onHello, onStuck, onTick, onUnderrun, onVideo, MIN_BITRATE, START_BITRATE,
+  newSession, onAudio, onGolive, onHello, onIdle, onStuck, onTick, onUnderrun, onVideo, MIN_BITRATE, START_BITRATE,
   type Action, type Frame, type Session,
 } from '../src/session'
 
@@ -12,6 +12,7 @@ const typeAt = (b: Bytes, at: number) => textOf(sliceBytes(b, at + 4, at + 8))
 const baseTime = (frag: Bytes) => u32At(frag, 60) * 4294967296 + u32At(frag, 64)
 /** sample_count of a fragment's trun. */
 const sampleCount = (frag: Bytes) => u32At(frag, 8 + 16 + 8 + 16 + 20 + 12)
+const videoKinds = (actions: Action[]) => kinds(actions).filter((k) => !k.startsWith('audio'))
 const kinds = (actions: Action[]) => actions.map((a) => (a.kind === 'video' || a.kind === 'audio' ? `${a.kind}:${typeAt(a.data, 0)}` : a.kind))
 
 const sps = bytesFromBase64(filler1080().sps)
@@ -94,13 +95,18 @@ describe('session: recovery', () => {
     let s = onVideo(onGolive(started()).state, frame(100, true), sps, pps).state
     s = onVideo(s, frame(100.5, true), sps, pps).state
     const pos = s.videoPos
-    const step = onUnderrun(s, 120)
+    const step = onUnderrun(s, 120, -1)
     expect(step.state.lead).toBe(1.5)
     expect(step.state.bitrate).toBe(MIN_BITRATE)
     expect(step.state.phase).toBe('filler')
     const firstFragment = step.actions.find((a) => a.kind === 'video' && typeAt(a.data, 0) === 'moof')!
     expect(baseTime(firstFragment.data)).toBe(pos)
     expect(step.actions[0].text).toBe('{"type":"config","lead":1.5}')
+    // With the page position: refill from there, not from the end of what was sent.
+    const back = onUnderrun(onVideo(onGolive(started()).state, frame(100, true), sps, pps).state, 120, 3.5)
+    expect(back.state.videoPos).toBe(3.5 * 90000 + 120 * 3000)
+    const refill = back.actions.find((a) => a.kind === 'video' && typeAt(a.data, 0) === 'moof')!
+    expect(baseTime(refill.data)).toBe(3.5 * 90000)
   })
 
   it('restarts the timeline when the page is stuck, and reopens it the third time', () => {
@@ -118,5 +124,48 @@ describe('session: recovery', () => {
     const step = onTick(s, 112)
     const bitrate = step.actions.find((a) => a.kind === 'bitrate')
     expect(bitrate!.value).toBe(START_BITRATE + 1000000)
+  })
+})
+
+describe('session: a still screen', () => {
+  it('sends the pending frames, then repeats the last GOP while the encoder sends nothing', () => {
+    let s = onVideo(onGolive(started()).state, frame(100, true), sps, pps).state
+    for (let i = 1; i < 15; i++) s = onVideo(s, frame(100 + i / 30, false), emptyBytes(), emptyBytes()).state
+    s = onVideo(s, frame(100.5, true), sps, pps).state
+    // 0.3 s later: too soon to act.
+    expect(videoKinds(onIdle(s, 100.8).actions)).toEqual([])
+    // 0.5 s without frames: the pending keyframe goes out, and a new keyframe is requested.
+    let step = onIdle(s, 101.0)
+    expect(videoKinds(step.actions)).toEqual(['video:moof', 'keyframe'])
+    s = step.state
+    const before = s.videoPos
+    // 0.3 s after that fragment: still too soon.
+    expect(videoKinds(onIdle(s, 101.3).actions)).toEqual([])
+    // Still nothing 0.45 s after it: the last GOP (now that 1-frame GOP) is repeated, continuing the timeline.
+    step = onIdle(s, 101.45)
+    expect(videoKinds(step.actions)).toEqual(['video:moof', 'keyframe'])
+    const repeat = step.actions.find((a) => a.kind === 'video')!
+    expect(baseTime(repeat.data)).toBe(before)
+    expect(sampleCount(repeat.data)).toBe(1)
+    // Right after a repeat: wait.
+    s = step.state
+    expect(videoKinds(onIdle(s, 101.5).actions)).toEqual([])
+    // Frames come again but are not keyframes: they are dropped, and the repeats go on.
+    s = onVideo(s, frame(101.6, false), emptyBytes(), emptyBytes()).state
+    expect(videoKinds(onIdle(s, 101.9).actions)).toEqual(['video:moof', 'keyframe'])
+  })
+})
+
+describe('session: a still screen right from the start', () => {
+  it('goes live from the latest keyframe when none comes after golive', () => {
+    let s = started()
+    s = onVideo(s, frame(50, true), sps, pps).state
+    s = onGolive(s).state
+    expect(videoKinds(onIdle(s, 50.3).actions)).toEqual([])
+    const step = onIdle(s, 51)
+    expect(videoKinds(step.actions)).toEqual(['video:ftyp', 'video:moof', 'keyframe'])
+    expect(baseTime(step.actions.filter((a) => a.kind === 'video')[1].data)).toBe(360000)
+    expect(step.state.offset).toBe(51 - 4)
+    expect(step.state.videoPos).toBe(360000 + 45000)
   })
 })

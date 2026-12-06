@@ -100,6 +100,7 @@ fun mirrorStart(width: Double, height: Double, tv: Boolean) {
     }
     val gen: Double = generation
     after(1.0, { tick(gen) })
+    after(0.2, { idle(gen) })
     if (!withTv) {
         return
     }
@@ -122,7 +123,7 @@ fun mirrorStart(width: Double, height: Double, tv: Boolean) {
     })
 }
 
-// src/mirror.ts:113
+// src/mirror.ts:114
 fun searchAll(gen: Double, last: String?) {
     findTvs(listOf<String>(), 2.5, fun(all: List<TvInfo>) {
         if (!running || gen != generation) {
@@ -137,7 +138,7 @@ fun searchAll(gen: Double, last: String?) {
     })
 }
 
-// src/mirror.ts:128
+// src/mirror.ts:129
 fun mirrorVideo(data: Bytes, host: Double, key: Boolean, sps: Bytes, pps: Bytes) {
     if (!running) {
         return
@@ -146,7 +147,7 @@ fun mirrorVideo(data: Bytes, host: Double, key: Boolean, sps: Bytes, pps: Bytes)
     apply(onVideo(session, f, sps, pps))
 }
 
-// src/mirror.ts:137
+// src/mirror.ts:138
 fun mirrorAudio(data: Bytes, host: Double) {
     if (!running) {
         return
@@ -154,7 +155,7 @@ fun mirrorAudio(data: Bytes, host: Double) {
     apply(onAudio(session, data, host))
 }
 
-// src/mirror.ts:144
+// src/mirror.ts:145
 fun mirrorStop() {
     if (!running) {
         return
@@ -173,19 +174,19 @@ fun mirrorStop() {
     logLine("stopped")
 }
 
-// src/mirror.ts:162
+// src/mirror.ts:163
 fun mirrorRunning(): Boolean {
     return running
 }
 
-// src/mirror.ts:168
+// src/mirror.ts:169
 fun finish(message: String) {
     logLine("finish: ${message}")
     mirrorStop()
     finishMirroring(message)
 }
 
-// src/mirror.ts:174
+// src/mirror.ts:175
 fun apply(step: Step) {
     session = step.state
     for (a in step.actions) {
@@ -193,7 +194,7 @@ fun apply(step: Step) {
     }
 }
 
-// src/mirror.ts:181
+// src/mirror.ts:182
 fun run(a: Action) {
     if (a.kind == "video" || a.kind == "audio") {
         if (pageConn >= 0.0) {
@@ -214,7 +215,7 @@ fun run(a: Action) {
     }
 }
 
-// src/mirror.ts:201
+// src/mirror.ts:202
 fun tick(gen: Double) {
     if (!running || gen != generation) {
         return
@@ -227,14 +228,23 @@ fun tick(gen: Double) {
     after(1.0, { tick(gen) })
 }
 
-// src/mirror.ts:213
+// src/mirror.ts:215
+fun idle(gen: Double) {
+    if (!running || gen != generation) {
+        return
+    }
+    apply(onIdle(session, nowSeconds()))
+    after(0.2, { idle(gen) })
+}
+
+// src/mirror.ts:223
 fun sendPageText(text: String) {
     if (pageConn >= 0.0) {
         tcpSend(pageConn, frame(OP_TEXT, utf8(text), null))
     }
 }
 
-// src/mirror.ts:221
+// src/mirror.ts:231
 fun findConn(id: Double): PageConn? {
     for (c in conns) {
         if (c.id == id) {
@@ -244,7 +254,7 @@ fun findConn(id: Double): PageConn? {
     return null
 }
 
-// src/mirror.ts:230
+// src/mirror.ts:240
 fun storeConn(updated: PageConn) {
     var next: List<PageConn> = listOf<PageConn>()
     for (c in conns) {
@@ -253,18 +263,18 @@ fun storeConn(updated: PageConn) {
     conns = next
 }
 
-// src/mirror.ts:238
+// src/mirror.ts:248
 fun dropConn(id: Double) {
     conns = conns.filter({ c -> c.id != id })
 }
 
-// src/mirror.ts:242
+// src/mirror.ts:252
 fun onAccept(conn: Double) {
     val c: PageConn = PageConn(id = conn, buf = emptyBytes(), ws = false)
     conns = conns + listOf(c)
 }
 
-// src/mirror.ts:247
+// src/mirror.ts:257
 fun onPageData(conn: Double, data: Bytes) {
     val found: PageConn? = findConn(conn)
     if (found == null) {
@@ -323,7 +333,7 @@ fun onPageData(conn: Double, data: Bytes) {
     }
 }
 
-// src/mirror.ts:305
+// src/mirror.ts:315
 fun onPageFrame(conn: Double, f: WsFrame) {
     if (f.opcode == OP_TEXT) {
         onPageText(textOf(f.payload))
@@ -334,7 +344,7 @@ fun onPageFrame(conn: Double, f: WsFrame) {
     }
 }
 
-// src/mirror.ts:315
+// src/mirror.ts:325
 fun onPageText(text: String) {
     val type: String? = jsonText(text, "type")
     val now: Double = nowSeconds()
@@ -348,7 +358,8 @@ fun onPageText(text: String) {
         apply(onGolive(session))
     } else if (type == "underrun") {
         logLine("page underrun: ${text}")
-        apply(onUnderrun(session, now))
+        val pos: Double? = jsonNumber(text, "pos")
+        apply(onUnderrun(session, now, (if (pos != null) pos!! else -1.0)))
     } else if (type == "stuck") {
         logLine("page stuck")
         apply(onStuck(session, now))
@@ -366,7 +377,7 @@ fun onPageText(text: String) {
     }
 }
 
-// src/mirror.ts:345
+// src/mirror.ts:356
 fun onPageClose(conn: Double) {
     dropConn(conn)
     if (conn != pageConn) {
@@ -383,7 +394,7 @@ fun onPageClose(conn: Double) {
     })
 }
 
-// src/mirror.ts:363
+// src/mirror.ts:374
 fun connectTv(tv: TvInfo) {
     tvHost = tv.host
     logLine("TV: ${tv.name} (${tv.host})")
@@ -412,14 +423,14 @@ fun connectTv(tv: TvInfo) {
     })
 }
 
-// src/mirror.ts:391
+// src/mirror.ts:402
 fun sendSsap(text: String) {
     if (ssapConn >= 0.0) {
         tcpSend(ssapConn, frame(OP_TEXT, utf8(text), randomBytes(4.0)))
     }
 }
 
-// src/mirror.ts:397
+// src/mirror.ts:408
 fun onSsapData(data: Bytes) {
     ssapBuf = concatBytes(listOf(ssapBuf, data))
     if (!ssapReady) {
@@ -446,7 +457,7 @@ fun onSsapData(data: Bytes) {
     }
 }
 
-// src/mirror.ts:423
+// src/mirror.ts:434
 fun onSsapText(text: String) {
     val r: SsapReply = parseSsap(text)
     if (r.kind == "prompt") {
@@ -468,7 +479,7 @@ fun onSsapText(text: String) {
     }
 }
 
-// src/mirror.ts:445
+// src/mirror.ts:456
 fun openPage() {
     sendSsap(openUrlMessage("open_1", "http://${phoneIp}:${uniString(PAGE_PORT)}/"))
     val gen: Double = generation
@@ -479,7 +490,7 @@ fun openPage() {
     })
 }
 
-// src/mirror.ts:456
+// src/mirror.ts:467
 fun connectPointer(url: String) {
     val target: List<String> = wsTarget(url)
     pointerKey = newKey()
@@ -507,7 +518,7 @@ fun connectPointer(url: String) {
     })
 }
 
-// src/mirror.ts:487
+// src/mirror.ts:498
 fun click() {
     if (pointerConn < 0.0 || !pointerReady || fullscreen || clicks >= 3.0) {
         return

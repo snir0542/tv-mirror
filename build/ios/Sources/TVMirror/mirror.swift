@@ -126,668 +126,685 @@ func mirrorStart(_ width: Double, _ height: Double, _ tv: Bool) {
 #sourceLocation(file: "src/mirror.ts", line: 90)
     after(1, { tick(gen) })
 #sourceLocation(file: "src/mirror.ts", line: 91)
-    if !withTv {
+    after(0.2, { idle(gen) })
 #sourceLocation(file: "src/mirror.ts", line: 92)
+    if !withTv {
+#sourceLocation(file: "src/mirror.ts", line: 93)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 94)
-    let last: String? = loadText("tvHost")
 #sourceLocation(file: "src/mirror.ts", line: 95)
-    if last == nil {
+    let last: String? = loadText("tvHost")
 #sourceLocation(file: "src/mirror.ts", line: 96)
-        searchAll(gen, nil)
+    if last == nil {
 #sourceLocation(file: "src/mirror.ts", line: 97)
+        searchAll(gen, nil)
+#sourceLocation(file: "src/mirror.ts", line: 98)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 100)
-    findTvs([last!], 1.5, { tvs in
 #sourceLocation(file: "src/mirror.ts", line: 101)
-        if !running || gen != generation {
+    findTvs([last!], 1.5, { tvs in
 #sourceLocation(file: "src/mirror.ts", line: 102)
+        if !running || gen != generation {
+#sourceLocation(file: "src/mirror.ts", line: 103)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 104)
-        let chosen: TvInfo? = pickTv(tvs, last!)
 #sourceLocation(file: "src/mirror.ts", line: 105)
-        if let chosen {
+        let chosen: TvInfo? = pickTv(tvs, last!)
 #sourceLocation(file: "src/mirror.ts", line: 106)
+        if let chosen {
+#sourceLocation(file: "src/mirror.ts", line: 107)
             connectTv(chosen)
         } else {
-#sourceLocation(file: "src/mirror.ts", line: 108)
+#sourceLocation(file: "src/mirror.ts", line: 109)
             searchAll(gen, last!)
         }
-#sourceLocation(file: "src/mirror.ts", line: 100)
+#sourceLocation(file: "src/mirror.ts", line: 101)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 113)
-func searchAll(_ gen: Double, _ last: String?) {
 #sourceLocation(file: "src/mirror.ts", line: 114)
-    findTvs([], 2.5, { all in
+func searchAll(_ gen: Double, _ last: String?) {
 #sourceLocation(file: "src/mirror.ts", line: 115)
-        if !running || gen != generation {
+    findTvs([], 2.5, { all in
 #sourceLocation(file: "src/mirror.ts", line: 116)
+        if !running || gen != generation {
+#sourceLocation(file: "src/mirror.ts", line: 117)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 118)
-        let chosen: TvInfo? = pickTv(all, last)
 #sourceLocation(file: "src/mirror.ts", line: 119)
-        if chosen == nil {
+        let chosen: TvInfo? = pickTv(all, last)
 #sourceLocation(file: "src/mirror.ts", line: 120)
+        if chosen == nil {
+#sourceLocation(file: "src/mirror.ts", line: 121)
             finish("לא נמצאה טלוויזיה ברשת")
         } else {
-#sourceLocation(file: "src/mirror.ts", line: 122)
+#sourceLocation(file: "src/mirror.ts", line: 123)
             connectTv(chosen!)
         }
-#sourceLocation(file: "src/mirror.ts", line: 114)
+#sourceLocation(file: "src/mirror.ts", line: 115)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 128)
-func mirrorVideo(_ data: Bytes, _ host: Double, _ key: Bool, _ sps: Bytes, _ pps: Bytes) {
 #sourceLocation(file: "src/mirror.ts", line: 129)
-    if !running {
+func mirrorVideo(_ data: Bytes, _ host: Double, _ key: Bool, _ sps: Bytes, _ pps: Bytes) {
 #sourceLocation(file: "src/mirror.ts", line: 130)
+    if !running {
+#sourceLocation(file: "src/mirror.ts", line: 131)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 132)
-    let f: Frame = Frame(data: data, host: host, key: key)
 #sourceLocation(file: "src/mirror.ts", line: 133)
+    let f: Frame = Frame(data: data, host: host, key: key)
+#sourceLocation(file: "src/mirror.ts", line: 134)
     apply(onVideo(session, f, sps, pps))
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 137)
-func mirrorAudio(_ data: Bytes, _ host: Double) {
 #sourceLocation(file: "src/mirror.ts", line: 138)
-    if !running {
+func mirrorAudio(_ data: Bytes, _ host: Double) {
 #sourceLocation(file: "src/mirror.ts", line: 139)
+    if !running {
+#sourceLocation(file: "src/mirror.ts", line: 140)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 141)
+#sourceLocation(file: "src/mirror.ts", line: 142)
     apply(onAudio(session, data, host))
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 144)
-func mirrorStop() {
 #sourceLocation(file: "src/mirror.ts", line: 145)
-    if !running {
+func mirrorStop() {
 #sourceLocation(file: "src/mirror.ts", line: 146)
+    if !running {
+#sourceLocation(file: "src/mirror.ts", line: 147)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 148)
-    running = false
 #sourceLocation(file: "src/mirror.ts", line: 149)
-    sendPageText("{\"type\":\"bye\"}")
+    running = false
 #sourceLocation(file: "src/mirror.ts", line: 150)
-    if ssapConn >= 0 {
+    sendPageText("{\"type\":\"bye\"}")
 #sourceLocation(file: "src/mirror.ts", line: 151)
+    if ssapConn >= 0 {
+#sourceLocation(file: "src/mirror.ts", line: 152)
         tcpClose(ssapConn)
     }
-#sourceLocation(file: "src/mirror.ts", line: 153)
-    if pointerConn >= 0 {
 #sourceLocation(file: "src/mirror.ts", line: 154)
+    if pointerConn >= 0 {
+#sourceLocation(file: "src/mirror.ts", line: 155)
         tcpClose(pointerConn)
     }
-#sourceLocation(file: "src/mirror.ts", line: 156)
-    stopListening()
 #sourceLocation(file: "src/mirror.ts", line: 157)
-    conns = []
+    stopListening()
 #sourceLocation(file: "src/mirror.ts", line: 158)
-    pageConn = -1
+    conns = []
 #sourceLocation(file: "src/mirror.ts", line: 159)
+    pageConn = -1
+#sourceLocation(file: "src/mirror.ts", line: 160)
     logLine("stopped")
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 162)
-func mirrorRunning() -> Bool {
 #sourceLocation(file: "src/mirror.ts", line: 163)
+func mirrorRunning() -> Bool {
+#sourceLocation(file: "src/mirror.ts", line: 164)
     return running
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 168)
-func finish(_ message: String) {
 #sourceLocation(file: "src/mirror.ts", line: 169)
-    logLine("finish: \(message)")
+func finish(_ message: String) {
 #sourceLocation(file: "src/mirror.ts", line: 170)
-    mirrorStop()
+    logLine("finish: \(message)")
 #sourceLocation(file: "src/mirror.ts", line: 171)
+    mirrorStop()
+#sourceLocation(file: "src/mirror.ts", line: 172)
     finishMirroring(message)
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 174)
-func apply(_ step: Step) {
 #sourceLocation(file: "src/mirror.ts", line: 175)
-    session = step.state
+func apply(_ step: Step) {
 #sourceLocation(file: "src/mirror.ts", line: 176)
-    for a in step.actions {
+    session = step.state
 #sourceLocation(file: "src/mirror.ts", line: 177)
+    for a in step.actions {
+#sourceLocation(file: "src/mirror.ts", line: 178)
         run(a)
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 181)
-func run(_ a: Action) {
 #sourceLocation(file: "src/mirror.ts", line: 182)
-    if a.kind == "video" || a.kind == "audio" {
+func run(_ a: Action) {
 #sourceLocation(file: "src/mirror.ts", line: 183)
-        if pageConn >= 0 {
+    if a.kind == "video" || a.kind == "audio" {
 #sourceLocation(file: "src/mirror.ts", line: 184)
+        if pageConn >= 0 {
+#sourceLocation(file: "src/mirror.ts", line: 185)
             tcpSend(pageConn, frame(OP_BINARY, concatBytes([u8(a.kind == "video" ? 0 : 1), a.data]), nil))
         }
     } else if a.kind == "text" {
-#sourceLocation(file: "src/mirror.ts", line: 187)
+#sourceLocation(file: "src/mirror.ts", line: 188)
         sendPageText(a.text)
     } else if a.kind == "keyframe" {
-#sourceLocation(file: "src/mirror.ts", line: 189)
+#sourceLocation(file: "src/mirror.ts", line: 190)
         requestKeyframe()
     } else if a.kind == "bitrate" {
-#sourceLocation(file: "src/mirror.ts", line: 191)
+#sourceLocation(file: "src/mirror.ts", line: 192)
         setBitrate(a.value)
     } else if a.kind == "reopen" {
-#sourceLocation(file: "src/mirror.ts", line: 193)
+#sourceLocation(file: "src/mirror.ts", line: 194)
         openPage()
     } else if a.kind == "finish" {
-#sourceLocation(file: "src/mirror.ts", line: 195)
+#sourceLocation(file: "src/mirror.ts", line: 196)
         finish(a.text)
     } else if a.kind == "log" {
-#sourceLocation(file: "src/mirror.ts", line: 197)
+#sourceLocation(file: "src/mirror.ts", line: 198)
         logLine(a.text)
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 201)
-func tick(_ gen: Double) {
 #sourceLocation(file: "src/mirror.ts", line: 202)
-    if !running || gen != generation {
+func tick(_ gen: Double) {
 #sourceLocation(file: "src/mirror.ts", line: 203)
+    if !running || gen != generation {
+#sourceLocation(file: "src/mirror.ts", line: 204)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 205)
-    let now: Double = nowSeconds()
 #sourceLocation(file: "src/mirror.ts", line: 206)
-    apply(onTick(session, now))
+    let now: Double = nowSeconds()
 #sourceLocation(file: "src/mirror.ts", line: 207)
-    if pageConn >= 0 {
+    apply(onTick(session, now))
 #sourceLocation(file: "src/mirror.ts", line: 208)
+    if pageConn >= 0 {
+#sourceLocation(file: "src/mirror.ts", line: 209)
         apply(onBacklog(session, tcpBacklog(pageConn) / (session.bitrate / 8), now))
     }
-#sourceLocation(file: "src/mirror.ts", line: 210)
+#sourceLocation(file: "src/mirror.ts", line: 211)
     after(1, { tick(gen) })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 213)
-func sendPageText(_ text: String) {
-#sourceLocation(file: "src/mirror.ts", line: 214)
-    if pageConn >= 0 {
 #sourceLocation(file: "src/mirror.ts", line: 215)
+func idle(_ gen: Double) {
+#sourceLocation(file: "src/mirror.ts", line: 216)
+    if !running || gen != generation {
+#sourceLocation(file: "src/mirror.ts", line: 217)
+        return
+    }
+#sourceLocation(file: "src/mirror.ts", line: 219)
+    apply(onIdle(session, nowSeconds()))
+#sourceLocation(file: "src/mirror.ts", line: 220)
+    after(0.2, { idle(gen) })
+}
+
+#sourceLocation(file: "src/mirror.ts", line: 223)
+func sendPageText(_ text: String) {
+#sourceLocation(file: "src/mirror.ts", line: 224)
+    if pageConn >= 0 {
+#sourceLocation(file: "src/mirror.ts", line: 225)
         tcpSend(pageConn, frame(OP_TEXT, utf8(text), nil))
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 221)
-func findConn(_ id: Double) -> PageConn? {
-#sourceLocation(file: "src/mirror.ts", line: 222)
-    for c in conns {
-#sourceLocation(file: "src/mirror.ts", line: 223)
-        if c.id == id {
-#sourceLocation(file: "src/mirror.ts", line: 224)
-            return c
-        }
-    }
-#sourceLocation(file: "src/mirror.ts", line: 227)
-    return nil
-}
-
-#sourceLocation(file: "src/mirror.ts", line: 230)
-func storeConn(_ updated: PageConn) {
 #sourceLocation(file: "src/mirror.ts", line: 231)
-    var next: [PageConn] = []
+func findConn(_ id: Double) -> PageConn? {
 #sourceLocation(file: "src/mirror.ts", line: 232)
     for c in conns {
 #sourceLocation(file: "src/mirror.ts", line: 233)
+        if c.id == id {
+#sourceLocation(file: "src/mirror.ts", line: 234)
+            return c
+        }
+    }
+#sourceLocation(file: "src/mirror.ts", line: 237)
+    return nil
+}
+
+#sourceLocation(file: "src/mirror.ts", line: 240)
+func storeConn(_ updated: PageConn) {
+#sourceLocation(file: "src/mirror.ts", line: 241)
+    var next: [PageConn] = []
+#sourceLocation(file: "src/mirror.ts", line: 242)
+    for c in conns {
+#sourceLocation(file: "src/mirror.ts", line: 243)
         next = next + [c.id == updated.id ? updated : c]
     }
-#sourceLocation(file: "src/mirror.ts", line: 235)
+#sourceLocation(file: "src/mirror.ts", line: 245)
     conns = next
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 238)
+#sourceLocation(file: "src/mirror.ts", line: 248)
 func dropConn(_ id: Double) {
-#sourceLocation(file: "src/mirror.ts", line: 239)
+#sourceLocation(file: "src/mirror.ts", line: 249)
     conns = conns.filter({ c in c.id != id })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 242)
+#sourceLocation(file: "src/mirror.ts", line: 252)
 func onAccept(_ conn: Double) {
-#sourceLocation(file: "src/mirror.ts", line: 243)
+#sourceLocation(file: "src/mirror.ts", line: 253)
     let c: PageConn = PageConn(id: conn, buf: emptyBytes(), ws: false)
-#sourceLocation(file: "src/mirror.ts", line: 244)
+#sourceLocation(file: "src/mirror.ts", line: 254)
     conns = conns + [c]
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 247)
+#sourceLocation(file: "src/mirror.ts", line: 257)
 func onPageData(_ conn: Double, _ data: Bytes) {
-#sourceLocation(file: "src/mirror.ts", line: 248)
+#sourceLocation(file: "src/mirror.ts", line: 258)
     let found: PageConn? = findConn(conn)
-#sourceLocation(file: "src/mirror.ts", line: 249)
+#sourceLocation(file: "src/mirror.ts", line: 259)
     if found == nil {
-#sourceLocation(file: "src/mirror.ts", line: 250)
+#sourceLocation(file: "src/mirror.ts", line: 260)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 252)
-    var c: PageConn = found!
-#sourceLocation(file: "src/mirror.ts", line: 253)
-    c.buf = concatBytes([c.buf, data])
-#sourceLocation(file: "src/mirror.ts", line: 254)
-    if !c.ws {
-#sourceLocation(file: "src/mirror.ts", line: 255)
-        let n: Double = headLength(c.buf)
-#sourceLocation(file: "src/mirror.ts", line: 256)
-        if n < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 257)
-            storeConn(c)
-#sourceLocation(file: "src/mirror.ts", line: 258)
-            return
-        }
-#sourceLocation(file: "src/mirror.ts", line: 260)
-        let request: HttpRequest? = parseRequestHead(textOf(sliceBytes(c.buf, 0, n)))
-#sourceLocation(file: "src/mirror.ts", line: 261)
-        c.buf = sliceBytes(c.buf, n, byteLength(c.buf))
 #sourceLocation(file: "src/mirror.ts", line: 262)
-        if request == nil {
+    var c: PageConn = found!
 #sourceLocation(file: "src/mirror.ts", line: 263)
-            dropConn(conn)
+    c.buf = concatBytes([c.buf, data])
 #sourceLocation(file: "src/mirror.ts", line: 264)
-            tcpClose(conn)
+    if !c.ws {
 #sourceLocation(file: "src/mirror.ts", line: 265)
+        let n: Double = headLength(c.buf)
+#sourceLocation(file: "src/mirror.ts", line: 266)
+        if n < 0 {
+#sourceLocation(file: "src/mirror.ts", line: 267)
+            storeConn(c)
+#sourceLocation(file: "src/mirror.ts", line: 268)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 267)
-        let key: String? = request!.wsKey
-#sourceLocation(file: "src/mirror.ts", line: 268)
-        if key != nil && request!.path == "/ws" {
-#sourceLocation(file: "src/mirror.ts", line: 269)
-            tcpSend(conn, utf8(serverHandshake(key!)))
 #sourceLocation(file: "src/mirror.ts", line: 270)
-            c.ws = true
+        let request: HttpRequest? = parseRequestHead(textOf(sliceBytes(c.buf, 0, n)))
 #sourceLocation(file: "src/mirror.ts", line: 271)
-            if pageConn >= 0 && pageConn != conn {
+        c.buf = sliceBytes(c.buf, n, byteLength(c.buf))
 #sourceLocation(file: "src/mirror.ts", line: 272)
+        if request == nil {
+#sourceLocation(file: "src/mirror.ts", line: 273)
+            dropConn(conn)
+#sourceLocation(file: "src/mirror.ts", line: 274)
+            tcpClose(conn)
+#sourceLocation(file: "src/mirror.ts", line: 275)
+            return
+        }
+#sourceLocation(file: "src/mirror.ts", line: 277)
+        let key: String? = request!.wsKey
+#sourceLocation(file: "src/mirror.ts", line: 278)
+        if key != nil && request!.path == "/ws" {
+#sourceLocation(file: "src/mirror.ts", line: 279)
+            tcpSend(conn, utf8(serverHandshake(key!)))
+#sourceLocation(file: "src/mirror.ts", line: 280)
+            c.ws = true
+#sourceLocation(file: "src/mirror.ts", line: 281)
+            if pageConn >= 0 && pageConn != conn {
+#sourceLocation(file: "src/mirror.ts", line: 282)
                 tcpClose(pageConn)
             }
-#sourceLocation(file: "src/mirror.ts", line: 274)
+#sourceLocation(file: "src/mirror.ts", line: 284)
             pageConn = conn
-#sourceLocation(file: "src/mirror.ts", line: 275)
+#sourceLocation(file: "src/mirror.ts", line: 285)
             logLine("page connected")
         } else if request!.path == "/" || request!.path.hasPrefix("/?") {
-#sourceLocation(file: "src/mirror.ts", line: 277)
+#sourceLocation(file: "src/mirror.ts", line: 287)
             let body: Bytes = utf8(PAGE_HTML)
-#sourceLocation(file: "src/mirror.ts", line: 278)
+#sourceLocation(file: "src/mirror.ts", line: 288)
             tcpSend(conn, concatBytes([ascii(responseHead(200, "OK", "text/html; charset=utf-8", byteLength(body))), body]))
-#sourceLocation(file: "src/mirror.ts", line: 279)
+#sourceLocation(file: "src/mirror.ts", line: 289)
             dropConn(conn)
-#sourceLocation(file: "src/mirror.ts", line: 280)
+#sourceLocation(file: "src/mirror.ts", line: 290)
             tcpClose(conn)
-#sourceLocation(file: "src/mirror.ts", line: 281)
+#sourceLocation(file: "src/mirror.ts", line: 291)
             return
         } else {
-#sourceLocation(file: "src/mirror.ts", line: 283)
-            tcpSend(conn, ascii(responseHead(404, "Not Found", "text/plain", 0)))
-#sourceLocation(file: "src/mirror.ts", line: 284)
-            dropConn(conn)
-#sourceLocation(file: "src/mirror.ts", line: 285)
-            tcpClose(conn)
-#sourceLocation(file: "src/mirror.ts", line: 286)
-            return
-        }
-    }
-#sourceLocation(file: "src/mirror.ts", line: 289)
-    storeConn(c)
-#sourceLocation(file: "src/mirror.ts", line: 290)
-    var f: WsFrame? = parseFrame(c.buf)
-#sourceLocation(file: "src/mirror.ts", line: 291)
-    while f != nil {
-#sourceLocation(file: "src/mirror.ts", line: 292)
-        let used: Double = f!.size
 #sourceLocation(file: "src/mirror.ts", line: 293)
-        onPageFrame(conn, f!)
+            tcpSend(conn, ascii(responseHead(404, "Not Found", "text/plain", 0)))
 #sourceLocation(file: "src/mirror.ts", line: 294)
-        let now: PageConn? = findConn(conn)
+            dropConn(conn)
 #sourceLocation(file: "src/mirror.ts", line: 295)
-        if now == nil {
+            tcpClose(conn)
 #sourceLocation(file: "src/mirror.ts", line: 296)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 298)
-        var rest: PageConn = now!
+    }
 #sourceLocation(file: "src/mirror.ts", line: 299)
-        rest.buf = sliceBytes(rest.buf, used, byteLength(rest.buf))
+    storeConn(c)
 #sourceLocation(file: "src/mirror.ts", line: 300)
-        storeConn(rest)
+    var f: WsFrame? = parseFrame(c.buf)
 #sourceLocation(file: "src/mirror.ts", line: 301)
+    while f != nil {
+#sourceLocation(file: "src/mirror.ts", line: 302)
+        let used: Double = f!.size
+#sourceLocation(file: "src/mirror.ts", line: 303)
+        onPageFrame(conn, f!)
+#sourceLocation(file: "src/mirror.ts", line: 304)
+        let now: PageConn? = findConn(conn)
+#sourceLocation(file: "src/mirror.ts", line: 305)
+        if now == nil {
+#sourceLocation(file: "src/mirror.ts", line: 306)
+            return
+        }
+#sourceLocation(file: "src/mirror.ts", line: 308)
+        var rest: PageConn = now!
+#sourceLocation(file: "src/mirror.ts", line: 309)
+        rest.buf = sliceBytes(rest.buf, used, byteLength(rest.buf))
+#sourceLocation(file: "src/mirror.ts", line: 310)
+        storeConn(rest)
+#sourceLocation(file: "src/mirror.ts", line: 311)
         f = parseFrame(rest.buf)
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 305)
+#sourceLocation(file: "src/mirror.ts", line: 315)
 func onPageFrame(_ conn: Double, _ f: WsFrame) {
-#sourceLocation(file: "src/mirror.ts", line: 306)
+#sourceLocation(file: "src/mirror.ts", line: 316)
     if f.opcode == OP_TEXT {
-#sourceLocation(file: "src/mirror.ts", line: 307)
+#sourceLocation(file: "src/mirror.ts", line: 317)
         onPageText(textOf(f.payload))
     } else if f.opcode == OP_PING {
-#sourceLocation(file: "src/mirror.ts", line: 309)
+#sourceLocation(file: "src/mirror.ts", line: 319)
         tcpSend(conn, frame(OP_PONG, f.payload, nil))
     } else if f.opcode == OP_CLOSE {
-#sourceLocation(file: "src/mirror.ts", line: 311)
+#sourceLocation(file: "src/mirror.ts", line: 321)
         tcpClose(conn)
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 315)
+#sourceLocation(file: "src/mirror.ts", line: 325)
 func onPageText(_ text: String) {
-#sourceLocation(file: "src/mirror.ts", line: 316)
+#sourceLocation(file: "src/mirror.ts", line: 326)
     let type: String? = jsonText(text, "type")
-#sourceLocation(file: "src/mirror.ts", line: 317)
+#sourceLocation(file: "src/mirror.ts", line: 327)
     let now: Double = nowSeconds()
-#sourceLocation(file: "src/mirror.ts", line: 318)
+#sourceLocation(file: "src/mirror.ts", line: 328)
     if type == "hello" {
-#sourceLocation(file: "src/mirror.ts", line: 319)
+#sourceLocation(file: "src/mirror.ts", line: 329)
         logLine("page hello: \(text)")
-#sourceLocation(file: "src/mirror.ts", line: 320)
+#sourceLocation(file: "src/mirror.ts", line: 330)
         apply(onHello(session, jsonText(text, "mse") == "true"))
-#sourceLocation(file: "src/mirror.ts", line: 321)
+#sourceLocation(file: "src/mirror.ts", line: 331)
         if withTv && registered {
-#sourceLocation(file: "src/mirror.ts", line: 322)
+#sourceLocation(file: "src/mirror.ts", line: 332)
             after(1, { sendSsap(pointerSocketMessage("pointer_1")) })
         }
     } else if type == "golive" {
-#sourceLocation(file: "src/mirror.ts", line: 325)
+#sourceLocation(file: "src/mirror.ts", line: 335)
         apply(onGolive(session))
     } else if type == "underrun" {
-#sourceLocation(file: "src/mirror.ts", line: 327)
+#sourceLocation(file: "src/mirror.ts", line: 337)
         logLine("page underrun: \(text)")
-#sourceLocation(file: "src/mirror.ts", line: 328)
-        apply(onUnderrun(session, now))
+#sourceLocation(file: "src/mirror.ts", line: 338)
+        let pos: Double? = jsonNumber(text, "pos")
+#sourceLocation(file: "src/mirror.ts", line: 339)
+        apply(onUnderrun(session, now, pos != nil ? pos! : -1))
     } else if type == "stuck" {
-#sourceLocation(file: "src/mirror.ts", line: 330)
+#sourceLocation(file: "src/mirror.ts", line: 341)
         logLine("page stuck")
-#sourceLocation(file: "src/mirror.ts", line: 331)
+#sourceLocation(file: "src/mirror.ts", line: 342)
         apply(onStuck(session, now))
     } else if type == "fullscreen" {
-#sourceLocation(file: "src/mirror.ts", line: 333)
+#sourceLocation(file: "src/mirror.ts", line: 344)
         fullscreen = jsonText(text, "on") == "true"
-#sourceLocation(file: "src/mirror.ts", line: 334)
+#sourceLocation(file: "src/mirror.ts", line: 345)
         logLine("page fullscreen: \(fullscreen)")
     } else if type == "error" {
-#sourceLocation(file: "src/mirror.ts", line: 336)
+#sourceLocation(file: "src/mirror.ts", line: 347)
         logLine("page error: \(text)")
     } else if type == "stats" {
-#sourceLocation(file: "src/mirror.ts", line: 338)
+#sourceLocation(file: "src/mirror.ts", line: 349)
         let lag: String? = jsonText(text, "lag")
-#sourceLocation(file: "src/mirror.ts", line: 339)
+#sourceLocation(file: "src/mirror.ts", line: 350)
         if let lag {
-#sourceLocation(file: "src/mirror.ts", line: 340)
+#sourceLocation(file: "src/mirror.ts", line: 351)
             logLine("page lag \(lag)")
         }
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 345)
+#sourceLocation(file: "src/mirror.ts", line: 356)
 func onPageClose(_ conn: Double) {
-#sourceLocation(file: "src/mirror.ts", line: 346)
+#sourceLocation(file: "src/mirror.ts", line: 357)
     dropConn(conn)
-#sourceLocation(file: "src/mirror.ts", line: 347)
+#sourceLocation(file: "src/mirror.ts", line: 358)
     if conn != pageConn {
-#sourceLocation(file: "src/mirror.ts", line: 348)
+#sourceLocation(file: "src/mirror.ts", line: 359)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 350)
+#sourceLocation(file: "src/mirror.ts", line: 361)
     pageConn = -1
-#sourceLocation(file: "src/mirror.ts", line: 351)
+#sourceLocation(file: "src/mirror.ts", line: 362)
     apply(onPageClosed(session))
-#sourceLocation(file: "src/mirror.ts", line: 352)
+#sourceLocation(file: "src/mirror.ts", line: 363)
     logLine("page closed")
-#sourceLocation(file: "src/mirror.ts", line: 353)
+#sourceLocation(file: "src/mirror.ts", line: 364)
     let gen: Double = generation
-#sourceLocation(file: "src/mirror.ts", line: 354)
+#sourceLocation(file: "src/mirror.ts", line: 365)
     after(10, {
-#sourceLocation(file: "src/mirror.ts", line: 355)
+#sourceLocation(file: "src/mirror.ts", line: 366)
         if running && gen == generation && pageConn < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 356)
+#sourceLocation(file: "src/mirror.ts", line: 367)
             finish("דפדפן הטלוויזיה נסגר")
         }
-#sourceLocation(file: "src/mirror.ts", line: 354)
+#sourceLocation(file: "src/mirror.ts", line: 365)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 363)
+#sourceLocation(file: "src/mirror.ts", line: 374)
 func connectTv(_ tv: TvInfo) {
-#sourceLocation(file: "src/mirror.ts", line: 364)
-    tvHost = tv.host
-#sourceLocation(file: "src/mirror.ts", line: 365)
-    logLine("TV: \(tv.name) (\(tv.host))")
-#sourceLocation(file: "src/mirror.ts", line: 366)
-    let gen: Double = generation
-#sourceLocation(file: "src/mirror.ts", line: 367)
-    tcpConnect(tv.host, 3000, 5, { conn in
-#sourceLocation(file: "src/mirror.ts", line: 368)
-        if !running || gen != generation {
-#sourceLocation(file: "src/mirror.ts", line: 369)
-            return
-        }
-#sourceLocation(file: "src/mirror.ts", line: 371)
-        if conn < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 372)
-            finish("הטלוויזיה לא עונה (פורט 3000). האם זו טלוויזיית LG עם webOS?")
-#sourceLocation(file: "src/mirror.ts", line: 373)
-            return
-        }
 #sourceLocation(file: "src/mirror.ts", line: 375)
-        ssapConn = conn
+    tvHost = tv.host
 #sourceLocation(file: "src/mirror.ts", line: 376)
-        ssapKey = newKey()
+    logLine("TV: \(tv.name) (\(tv.host))")
 #sourceLocation(file: "src/mirror.ts", line: 377)
-        tcpSend(conn, utf8(clientHandshake(tv.host, 3000, "/", ssapKey)))
-#sourceLocation(file: "src/mirror.ts", line: 367)
-    }, { conn, data in onSsapData(data) }, { conn in
+    let gen: Double = generation
+#sourceLocation(file: "src/mirror.ts", line: 378)
+    tcpConnect(tv.host, 3000, 5, { conn in
 #sourceLocation(file: "src/mirror.ts", line: 379)
-        ssapConn = -1
+        if !running || gen != generation {
 #sourceLocation(file: "src/mirror.ts", line: 380)
+            return
+        }
+#sourceLocation(file: "src/mirror.ts", line: 382)
+        if conn < 0 {
+#sourceLocation(file: "src/mirror.ts", line: 383)
+            finish("הטלוויזיה לא עונה (פורט 3000). האם זו טלוויזיית LG עם webOS?")
+#sourceLocation(file: "src/mirror.ts", line: 384)
+            return
+        }
+#sourceLocation(file: "src/mirror.ts", line: 386)
+        ssapConn = conn
+#sourceLocation(file: "src/mirror.ts", line: 387)
+        ssapKey = newKey()
+#sourceLocation(file: "src/mirror.ts", line: 388)
+        tcpSend(conn, utf8(clientHandshake(tv.host, 3000, "/", ssapKey)))
+#sourceLocation(file: "src/mirror.ts", line: 378)
+    }, { conn, data in onSsapData(data) }, { conn in
+#sourceLocation(file: "src/mirror.ts", line: 390)
+        ssapConn = -1
+#sourceLocation(file: "src/mirror.ts", line: 391)
         if running && gen == generation && !registered {
-#sourceLocation(file: "src/mirror.ts", line: 381)
+#sourceLocation(file: "src/mirror.ts", line: 392)
             finish("החיבור לטלוויזיה נסגר")
         }
-#sourceLocation(file: "src/mirror.ts", line: 378)
+#sourceLocation(file: "src/mirror.ts", line: 389)
     })
-#sourceLocation(file: "src/mirror.ts", line: 384)
+#sourceLocation(file: "src/mirror.ts", line: 395)
     after(60, {
-#sourceLocation(file: "src/mirror.ts", line: 385)
+#sourceLocation(file: "src/mirror.ts", line: 396)
         if running && gen == generation && !registered {
-#sourceLocation(file: "src/mirror.ts", line: 386)
+#sourceLocation(file: "src/mirror.ts", line: 397)
             finish("לא אושר החיבור בטלוויזיה (חלון ההרשאה)")
         }
-#sourceLocation(file: "src/mirror.ts", line: 384)
+#sourceLocation(file: "src/mirror.ts", line: 395)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 391)
+#sourceLocation(file: "src/mirror.ts", line: 402)
 func sendSsap(_ text: String) {
-#sourceLocation(file: "src/mirror.ts", line: 392)
+#sourceLocation(file: "src/mirror.ts", line: 403)
     if ssapConn >= 0 {
-#sourceLocation(file: "src/mirror.ts", line: 393)
+#sourceLocation(file: "src/mirror.ts", line: 404)
         tcpSend(ssapConn, frame(OP_TEXT, utf8(text), randomBytes(4)))
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 397)
-func onSsapData(_ data: Bytes) {
-#sourceLocation(file: "src/mirror.ts", line: 398)
-    ssapBuf = concatBytes([ssapBuf, data])
-#sourceLocation(file: "src/mirror.ts", line: 399)
-    if !ssapReady {
-#sourceLocation(file: "src/mirror.ts", line: 400)
-        let n: Double = headLength(ssapBuf)
-#sourceLocation(file: "src/mirror.ts", line: 401)
-        if n < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 402)
-            return
-        }
-#sourceLocation(file: "src/mirror.ts", line: 404)
-        let head: String = textOf(sliceBytes(ssapBuf, 0, n))
-#sourceLocation(file: "src/mirror.ts", line: 405)
-        ssapBuf = sliceBytes(ssapBuf, n, byteLength(ssapBuf))
-#sourceLocation(file: "src/mirror.ts", line: 406)
-        if !handshakeAccepted(head, ssapKey) {
-#sourceLocation(file: "src/mirror.ts", line: 407)
-            finish("הטלוויזיה סירבה לחיבור")
 #sourceLocation(file: "src/mirror.ts", line: 408)
+func onSsapData(_ data: Bytes) {
+#sourceLocation(file: "src/mirror.ts", line: 409)
+    ssapBuf = concatBytes([ssapBuf, data])
+#sourceLocation(file: "src/mirror.ts", line: 410)
+    if !ssapReady {
+#sourceLocation(file: "src/mirror.ts", line: 411)
+        let n: Double = headLength(ssapBuf)
+#sourceLocation(file: "src/mirror.ts", line: 412)
+        if n < 0 {
+#sourceLocation(file: "src/mirror.ts", line: 413)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 410)
+#sourceLocation(file: "src/mirror.ts", line: 415)
+        let head: String = textOf(sliceBytes(ssapBuf, 0, n))
+#sourceLocation(file: "src/mirror.ts", line: 416)
+        ssapBuf = sliceBytes(ssapBuf, n, byteLength(ssapBuf))
+#sourceLocation(file: "src/mirror.ts", line: 417)
+        if !handshakeAccepted(head, ssapKey) {
+#sourceLocation(file: "src/mirror.ts", line: 418)
+            finish("הטלוויזיה סירבה לחיבור")
+#sourceLocation(file: "src/mirror.ts", line: 419)
+            return
+        }
+#sourceLocation(file: "src/mirror.ts", line: 421)
         ssapReady = true
-#sourceLocation(file: "src/mirror.ts", line: 411)
+#sourceLocation(file: "src/mirror.ts", line: 422)
         sendSsap(registerMessage(loadText("clientKey")))
     }
-#sourceLocation(file: "src/mirror.ts", line: 413)
+#sourceLocation(file: "src/mirror.ts", line: 424)
     var f: WsFrame? = parseFrame(ssapBuf)
-#sourceLocation(file: "src/mirror.ts", line: 414)
+#sourceLocation(file: "src/mirror.ts", line: 425)
     while f != nil {
-#sourceLocation(file: "src/mirror.ts", line: 415)
+#sourceLocation(file: "src/mirror.ts", line: 426)
         ssapBuf = sliceBytes(ssapBuf, f!.size, byteLength(ssapBuf))
-#sourceLocation(file: "src/mirror.ts", line: 416)
+#sourceLocation(file: "src/mirror.ts", line: 427)
         if f!.opcode == OP_TEXT {
-#sourceLocation(file: "src/mirror.ts", line: 417)
+#sourceLocation(file: "src/mirror.ts", line: 428)
             onSsapText(textOf(f!.payload))
         }
-#sourceLocation(file: "src/mirror.ts", line: 419)
+#sourceLocation(file: "src/mirror.ts", line: 430)
         f = parseFrame(ssapBuf)
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 423)
+#sourceLocation(file: "src/mirror.ts", line: 434)
 func onSsapText(_ text: String) {
-#sourceLocation(file: "src/mirror.ts", line: 424)
+#sourceLocation(file: "src/mirror.ts", line: 435)
     let r: SsapReply = parseSsap(text)
-#sourceLocation(file: "src/mirror.ts", line: 425)
+#sourceLocation(file: "src/mirror.ts", line: 436)
     if r.kind == "prompt" {
-#sourceLocation(file: "src/mirror.ts", line: 426)
+#sourceLocation(file: "src/mirror.ts", line: 437)
         logLine("the TV is asking to allow this device")
     } else if r.kind == "registered" {
-#sourceLocation(file: "src/mirror.ts", line: 428)
+#sourceLocation(file: "src/mirror.ts", line: 439)
         registered = true
-#sourceLocation(file: "src/mirror.ts", line: 430)
+#sourceLocation(file: "src/mirror.ts", line: 441)
         saveText("tvHost", tvHost)
-#sourceLocation(file: "src/mirror.ts", line: 431)
+#sourceLocation(file: "src/mirror.ts", line: 442)
         if r.clientKey != "" {
-#sourceLocation(file: "src/mirror.ts", line: 432)
+#sourceLocation(file: "src/mirror.ts", line: 443)
             saveText("clientKey", r.clientKey)
         }
-#sourceLocation(file: "src/mirror.ts", line: 434)
+#sourceLocation(file: "src/mirror.ts", line: 445)
         openPage()
     } else if r.kind == "response" && r.id == "pointer_1" && r.socketPath != "" {
-#sourceLocation(file: "src/mirror.ts", line: 436)
+#sourceLocation(file: "src/mirror.ts", line: 447)
         connectPointer(r.socketPath)
     } else if r.kind == "error" {
-#sourceLocation(file: "src/mirror.ts", line: 438)
+#sourceLocation(file: "src/mirror.ts", line: 449)
         logLine("TV error: \(r.message)")
-#sourceLocation(file: "src/mirror.ts", line: 439)
+#sourceLocation(file: "src/mirror.ts", line: 450)
         if !registered {
-#sourceLocation(file: "src/mirror.ts", line: 440)
+#sourceLocation(file: "src/mirror.ts", line: 451)
             finish("הטלוויזיה סירבה: \(r.message)")
         }
     }
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 445)
+#sourceLocation(file: "src/mirror.ts", line: 456)
 func openPage() {
-#sourceLocation(file: "src/mirror.ts", line: 446)
+#sourceLocation(file: "src/mirror.ts", line: 457)
     sendSsap(openUrlMessage("open_1", "http://\(phoneIp):\(uniString(PAGE_PORT))/"))
-#sourceLocation(file: "src/mirror.ts", line: 447)
+#sourceLocation(file: "src/mirror.ts", line: 458)
     let gen: Double = generation
-#sourceLocation(file: "src/mirror.ts", line: 448)
+#sourceLocation(file: "src/mirror.ts", line: 459)
     after(15, {
-#sourceLocation(file: "src/mirror.ts", line: 449)
+#sourceLocation(file: "src/mirror.ts", line: 460)
         if running && gen == generation && pageConn < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 450)
+#sourceLocation(file: "src/mirror.ts", line: 461)
             finish("דף השיקוף לא נפתח בדפדפן הטלוויזיה")
         }
-#sourceLocation(file: "src/mirror.ts", line: 448)
+#sourceLocation(file: "src/mirror.ts", line: 459)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 456)
+#sourceLocation(file: "src/mirror.ts", line: 467)
 func connectPointer(_ url: String) {
-#sourceLocation(file: "src/mirror.ts", line: 457)
+#sourceLocation(file: "src/mirror.ts", line: 468)
     let target: [String] = wsTarget(url)
-#sourceLocation(file: "src/mirror.ts", line: 458)
+#sourceLocation(file: "src/mirror.ts", line: 469)
     pointerKey = newKey()
-#sourceLocation(file: "src/mirror.ts", line: 459)
+#sourceLocation(file: "src/mirror.ts", line: 470)
     pointerBuf = emptyBytes()
-#sourceLocation(file: "src/mirror.ts", line: 460)
+#sourceLocation(file: "src/mirror.ts", line: 471)
     pointerReady = false
-#sourceLocation(file: "src/mirror.ts", line: 461)
+#sourceLocation(file: "src/mirror.ts", line: 472)
     tcpConnect(target[0], uniParseInt(target[1], 10), 5, { conn in
-#sourceLocation(file: "src/mirror.ts", line: 462)
+#sourceLocation(file: "src/mirror.ts", line: 473)
         if conn < 0 {
-#sourceLocation(file: "src/mirror.ts", line: 463)
+#sourceLocation(file: "src/mirror.ts", line: 474)
             logLine("pointer socket failed")
-#sourceLocation(file: "src/mirror.ts", line: 464)
+#sourceLocation(file: "src/mirror.ts", line: 475)
             return
         }
-#sourceLocation(file: "src/mirror.ts", line: 466)
+#sourceLocation(file: "src/mirror.ts", line: 477)
         pointerConn = conn
-#sourceLocation(file: "src/mirror.ts", line: 467)
+#sourceLocation(file: "src/mirror.ts", line: 478)
         tcpSend(conn, utf8(clientHandshake(target[0], uniParseInt(target[1], 10), target[2], pointerKey)))
-#sourceLocation(file: "src/mirror.ts", line: 461)
-    }, { conn, data in
-#sourceLocation(file: "src/mirror.ts", line: 469)
-        pointerBuf = concatBytes([pointerBuf, data])
-#sourceLocation(file: "src/mirror.ts", line: 470)
-        if !pointerReady {
-#sourceLocation(file: "src/mirror.ts", line: 471)
-            let n: Double = headLength(pointerBuf)
 #sourceLocation(file: "src/mirror.ts", line: 472)
+    }, { conn, data in
+#sourceLocation(file: "src/mirror.ts", line: 480)
+        pointerBuf = concatBytes([pointerBuf, data])
+#sourceLocation(file: "src/mirror.ts", line: 481)
+        if !pointerReady {
+#sourceLocation(file: "src/mirror.ts", line: 482)
+            let n: Double = headLength(pointerBuf)
+#sourceLocation(file: "src/mirror.ts", line: 483)
             if n >= 0 && handshakeAccepted(textOf(sliceBytes(pointerBuf, 0, n)), pointerKey) {
-#sourceLocation(file: "src/mirror.ts", line: 473)
+#sourceLocation(file: "src/mirror.ts", line: 484)
                 pointerReady = true
-#sourceLocation(file: "src/mirror.ts", line: 474)
+#sourceLocation(file: "src/mirror.ts", line: 485)
                 click()
             }
         }
-#sourceLocation(file: "src/mirror.ts", line: 468)
-    }, { conn in
-#sourceLocation(file: "src/mirror.ts", line: 478)
-        pointerConn = -1
 #sourceLocation(file: "src/mirror.ts", line: 479)
+    }, { conn in
+#sourceLocation(file: "src/mirror.ts", line: 489)
+        pointerConn = -1
+#sourceLocation(file: "src/mirror.ts", line: 490)
         pointerReady = false
-#sourceLocation(file: "src/mirror.ts", line: 477)
+#sourceLocation(file: "src/mirror.ts", line: 488)
     })
 }
 
-#sourceLocation(file: "src/mirror.ts", line: 487)
+#sourceLocation(file: "src/mirror.ts", line: 498)
 func click() {
-#sourceLocation(file: "src/mirror.ts", line: 488)
+#sourceLocation(file: "src/mirror.ts", line: 499)
     if pointerConn < 0 || !pointerReady || fullscreen || clicks >= 3 {
-#sourceLocation(file: "src/mirror.ts", line: 489)
+#sourceLocation(file: "src/mirror.ts", line: 500)
         return
     }
-#sourceLocation(file: "src/mirror.ts", line: 491)
+#sourceLocation(file: "src/mirror.ts", line: 502)
     clicks = clicks + 1
-#sourceLocation(file: "src/mirror.ts", line: 492)
+#sourceLocation(file: "src/mirror.ts", line: 503)
     tcpSend(pointerConn, frame(OP_TEXT, utf8(clickText()), randomBytes(4)))
-#sourceLocation(file: "src/mirror.ts", line: 493)
+#sourceLocation(file: "src/mirror.ts", line: 504)
     logLine("click \(uniString(clicks))")
-#sourceLocation(file: "src/mirror.ts", line: 494)
+#sourceLocation(file: "src/mirror.ts", line: 505)
     let gen: Double = generation
-#sourceLocation(file: "src/mirror.ts", line: 495)
+#sourceLocation(file: "src/mirror.ts", line: 506)
     after(2, {
-#sourceLocation(file: "src/mirror.ts", line: 496)
+#sourceLocation(file: "src/mirror.ts", line: 507)
         if running && gen == generation {
-#sourceLocation(file: "src/mirror.ts", line: 497)
+#sourceLocation(file: "src/mirror.ts", line: 508)
             click()
         }
-#sourceLocation(file: "src/mirror.ts", line: 495)
+#sourceLocation(file: "src/mirror.ts", line: 506)
     })
 }
 

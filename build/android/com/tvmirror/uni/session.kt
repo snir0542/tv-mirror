@@ -48,6 +48,11 @@ data class Session(
     var lead: Double,
     var bitrate: Double,
     var gop: List<Frame>,
+    var lastGop: List<Sample>,
+    var lastVideoHost: Double,
+    var recentKey: Bytes,
+    var hasRecentKey: Boolean,
+    var lastSent: Double,
     var framesSinceSplice: Double,
     var liveInitSent: Boolean,
     var sps: Bytes,
@@ -59,7 +64,7 @@ data class Session(
     var lastRamp: Double,
 )
 
-// src/session.ts:59
+// src/session.ts:67
 data class Action(
     var kind: String,
     var data: Bytes,
@@ -67,55 +72,55 @@ data class Action(
     var text: String,
 )
 
-// src/session.ts:67
+// src/session.ts:75
 data class Step(
     var state: Session,
     var actions: List<Action>,
 )
 
-// src/session.ts:72
+// src/session.ts:80
 fun act(kind: String, data: Bytes, value: Double, text: String): Action {
     val a: Action = Action(kind = kind, data = data, value = value, text = text)
     return a
 }
 
-// src/session.ts:77
+// src/session.ts:85
 fun videoAction(data: Bytes): Action {
     return act("video", data, 0.0, "")
 }
 
-// src/session.ts:81
+// src/session.ts:89
 fun audioAction(data: Bytes): Action {
     return act("audio", data, 0.0, "")
 }
 
-// src/session.ts:85
+// src/session.ts:93
 fun textAction(text: String): Action {
     return act("text", emptyBytes(), 0.0, text)
 }
 
-// src/session.ts:89
+// src/session.ts:97
 fun simpleAction(kind: String, value: Double, text: String): Action {
     return act(kind, emptyBytes(), value, text)
 }
 
-// src/session.ts:93
+// src/session.ts:101
 fun newSession(width: Double, height: Double, now: Double): Session {
-    val s: Session = Session(phase = "wait", width = width, height = height, videoPos = 0.0, audioPos = 0.0, videoSeq = 0.0, audioSeq = 0.0, offset = 0.0, hasOffset = false, lead = START_LEAD, bitrate = START_BITRATE, gop = listOf<Frame>(), framesSinceSplice = 0.0, liveInitSent = false, sps = emptyBytes(), pps = emptyBytes(), audioPending = listOf<Bytes>(), audioPendingPos = 0.0, stuckInARow = 0.0, lastTrouble = now, lastRamp = now)
+    val s: Session = Session(phase = "wait", width = width, height = height, videoPos = 0.0, audioPos = 0.0, videoSeq = 0.0, audioSeq = 0.0, offset = 0.0, hasOffset = false, lead = START_LEAD, bitrate = START_BITRATE, gop = listOf<Frame>(), lastGop = listOf<Sample>(), lastVideoHost = now, recentKey = emptyBytes(), hasRecentKey = false, lastSent = -1.0, framesSinceSplice = 0.0, liveInitSent = false, sps = emptyBytes(), pps = emptyBytes(), audioPending = listOf<Bytes>(), audioPendingPos = 0.0, stuckInARow = 0.0, lastTrouble = now, lastRamp = now)
     return s
 }
 
-// src/session.ts:103
+// src/session.ts:111
 fun fillerFor(height: Double): FillerVideo {
     return (if (height <= 720.0) filler720() else filler1080())
 }
 
-// src/session.ts:107
+// src/session.ts:115
 fun configText(s: Session): String {
     return "{\"type\":\"config\",\"lead\":${uniString(s.lead)}}"
 }
 
-// src/session.ts:112
+// src/session.ts:120
 fun filler(state: Session): Step {
     var s: Session = state
     val clip: FillerVideo = fillerFor(s.height)
@@ -156,6 +161,7 @@ fun filler(state: Session): Step {
     }
     s.phase = "filler"
     s.gop = listOf<Frame>()
+    s.lastGop = listOf<Sample>()
     s.audioPending = listOf<Bytes>()
     s.hasOffset = false
     s.liveInitSent = false
@@ -163,7 +169,7 @@ fun filler(state: Session): Step {
     return Step(state = s, actions = actions)
 }
 
-// src/session.ts:151
+// src/session.ts:160
 fun onHello(state: Session, mse: Boolean): Step {
     var s: Session = state
     if (!mse) {
@@ -177,7 +183,7 @@ fun onHello(state: Session, mse: Boolean): Step {
     return Step(state = f.state, actions = actions + f.actions)
 }
 
-// src/session.ts:165
+// src/session.ts:174
 fun onGolive(state: Session): Step {
     var s: Session = state
     if (s.phase != "filler") {
@@ -188,10 +194,11 @@ fun onGolive(state: Session): Step {
     s.hasOffset = false
     s.framesSinceSplice = 0.0
     s.liveInitSent = false
+    s.lastSent = -1.0
     return Step(state = s, actions = listOf(simpleAction("keyframe", 0.0, ""), simpleAction("log", 0.0, "golive")))
 }
 
-// src/session.ts:179
+// src/session.ts:189
 fun flushGop(state: Session, endHost: Double): Step {
     var s: Session = state
     if (s.gop.size.toDouble() == 0.0) {
@@ -220,15 +227,74 @@ fun flushGop(state: Session, endHost: Double): Step {
         s.videoPos = s.videoPos + x.duration
     }
     s.gop = listOf<Frame>()
+    s.lastGop = samples
+    s.lastSent = endHost
     return Step(state = s, actions = listOf(videoAction(frag)))
 }
 
-// src/session.ts:207
+// src/session.ts:223
+fun onIdle(state: Session, now: Double): Step {
+    var s: Session = state
+    if (s.phase != "live") {
+        return Step(state = s, actions = listOf<Action>())
+    }
+    if (s.lastSent < 0.0) {
+        s.lastSent = now
+        return Step(state = s, actions = listOf<Action>())
+    }
+    var actions: List<Action> = listOf<Action>()
+    if (s.hasOffset && s.liveInitSent) {
+        val filled: Step = fillSilence(s, now - s.offset - 0.3)
+        s = filled.state
+        actions = filled.actions
+    }
+    if (now - s.lastSent < 0.4) {
+        return Step(state = s, actions = actions)
+    }
+    if (!s.hasOffset && s.hasRecentKey) {
+        s.offset = now - s.videoPos / VIDEO_TIMESCALE
+        s.hasOffset = true
+        s.liveInitSent = true
+        val start: Sample = Sample(data = s.recentKey, duration = VIDEO_TIMESCALE / 2.0, key = true)
+        s.lastGop = listOf(start)
+        s.videoSeq = s.videoSeq + 1.0
+        val frag: Bytes = fragment(s.videoSeq, s.videoPos, s.lastGop)
+        s.videoPos = s.videoPos + start.duration
+        s.lastSent = now
+        val init: Bytes = videoInit(s.sps, s.pps, s.width, s.height)
+        return Step(state = s, actions = actions + listOf(videoAction(init), videoAction(frag), simpleAction("keyframe", 0.0, "")))
+    }
+    if (!s.hasOffset || !s.liveInitSent) {
+        return Step(state = s, actions = actions)
+    }
+    if (s.gop.size.toDouble() > 0.0 && now - s.lastVideoHost >= 0.4) {
+        val flushed: Step = flushGop(s, now)
+        var after: Session = flushed.state
+        after.framesSinceSplice = 0.0
+        return Step(state = after, actions = actions + flushed.actions + listOf(simpleAction("keyframe", 0.0, "")))
+    }
+    if (s.gop.size.toDouble() > 0.0 || s.lastGop.size.toDouble() == 0.0 || s.videoPos / VIDEO_TIMESCALE > now - s.offset + 0.25) {
+        return Step(state = s, actions = actions)
+    }
+    s.videoSeq = s.videoSeq + 1.0
+    val frag: Bytes = fragment(s.videoSeq, s.videoPos, s.lastGop)
+    for (x in s.lastGop) {
+        s.videoPos = s.videoPos + x.duration
+    }
+    s.lastSent = now
+    s.framesSinceSplice = 0.0
+    return Step(state = s, actions = actions + listOf(videoAction(frag), simpleAction("keyframe", 0.0, "")))
+}
+
+// src/session.ts:284
 fun onVideo(state: Session, frame: Frame, sps: Bytes, pps: Bytes): Step {
     var s: Session = state
+    s.lastVideoHost = frame.host
     if (frame.key) {
         s.sps = sps
         s.pps = pps
+        s.recentKey = frame.data
+        s.hasRecentKey = true
     }
     if (s.phase != "live") {
         return Step(state = s, actions = listOf<Action>())
@@ -258,7 +324,7 @@ fun onVideo(state: Session, frame: Frame, sps: Bytes, pps: Bytes): Step {
     return Step(state = s, actions = actions)
 }
 
-// src/session.ts:241
+// src/session.ts:321
 fun flushAudio(state: Session): Step {
     var s: Session = state
     if (s.audioPending.size.toDouble() == 0.0) {
@@ -275,7 +341,7 @@ fun flushAudio(state: Session): Step {
     return Step(state = s, actions = listOf(audioAction(frag)))
 }
 
-// src/session.ts:257
+// src/session.ts:337
 fun pushAudio(state: Session, data: Bytes): Step {
     var s: Session = state
     if (s.audioPending.size.toDouble() == 0.0) {
@@ -289,7 +355,7 @@ fun pushAudio(state: Session, data: Bytes): Step {
     return Step(state = s, actions = listOf<Action>())
 }
 
-// src/session.ts:271
+// src/session.ts:351
 fun fillSilence(state: Session, tvSeconds: Double): Step {
     var s: Session = state
     val silence: Bytes = bytesFromBase64(SILENT_AAC_FRAME)
@@ -302,7 +368,7 @@ fun fillSilence(state: Session, tvSeconds: Double): Step {
     return Step(state = s, actions = actions)
 }
 
-// src/session.ts:284
+// src/session.ts:364
 fun onAudio(state: Session, data: Bytes, host: Double): Step {
     var s: Session = state
     if (s.phase != "live" || !s.hasOffset) {
@@ -326,11 +392,17 @@ fun onAudio(state: Session, data: Bytes, host: Double): Step {
     return Step(state = pushed.state, actions = actions + pushed.actions)
 }
 
-// src/session.ts:308
-fun onUnderrun(state: Session, now: Double): Step {
+// src/session.ts:388
+fun onUnderrun(state: Session, now: Double, pos: Double): Step {
     var s: Session = state
     if (s.phase != "live" && s.phase != "filler") {
         return Step(state = s, actions = listOf<Action>())
+    }
+    if (pos >= 0.0 && pos * VIDEO_TIMESCALE < s.videoPos) {
+        s.videoPos = kotlin.math.floor(pos * VIDEO_TIMESCALE + 0.5)
+    }
+    if (pos >= 0.0 && pos * AUDIO_TIMESCALE < s.audioPos) {
+        s.audioPos = kotlin.math.floor(pos * AUDIO_TIMESCALE + 0.5)
     }
     s.lead = kotlin.math.min(s.lead + 0.5, MAX_LEAD)
     s.bitrate = kotlin.math.max(kotlin.math.floor(s.bitrate / 2.0 + 0.5), MIN_BITRATE)
@@ -340,7 +412,7 @@ fun onUnderrun(state: Session, now: Double): Step {
     return Step(state = f.state, actions = actions + f.actions)
 }
 
-// src/session.ts:322
+// src/session.ts:410
 fun onStuck(state: Session, now: Double): Step {
     var s: Session = state
     s.stuckInARow = s.stuckInARow + 1.0
@@ -353,7 +425,7 @@ fun onStuck(state: Session, now: Double): Step {
     return onHello(s, true)
 }
 
-// src/session.ts:335
+// src/session.ts:423
 fun onTick(state: Session, now: Double): Step {
     var s: Session = state
     var actions: List<Action> = listOf<Action>()
@@ -372,7 +444,7 @@ fun onTick(state: Session, now: Double): Step {
     return Step(state = s, actions = actions)
 }
 
-// src/session.ts:354
+// src/session.ts:442
 fun onBacklog(state: Session, seconds: Double, now: Double): Step {
     var s: Session = state
     if (seconds > 1.0 && now - s.lastTrouble > 2.0) {
@@ -383,7 +455,7 @@ fun onBacklog(state: Session, seconds: Double, now: Double): Step {
     return Step(state = s, actions = listOf<Action>())
 }
 
-// src/session.ts:364
+// src/session.ts:452
 fun onPageClosed(state: Session): Step {
     var s: Session = state
     s.phase = "wait"

@@ -47,6 +47,11 @@ struct Session: Equatable {
     var lead: Double
     var bitrate: Double
     var gop: [Frame]
+    var lastGop: [Sample]
+    var lastVideoHost: Double
+    var recentKey: Bytes
+    var hasRecentKey: Bool
+    var lastSent: Double
     var framesSinceSplice: Double
     var liveInitSent: Bool
     var sps: Bytes
@@ -58,7 +63,7 @@ struct Session: Equatable {
     var lastRamp: Double
 }
 
-#sourceLocation(file: "src/session.ts", line: 59)
+#sourceLocation(file: "src/session.ts", line: 67)
 struct Action: Equatable {
     var kind: String
     var data: Bytes
@@ -66,507 +71,626 @@ struct Action: Equatable {
     var text: String
 }
 
-#sourceLocation(file: "src/session.ts", line: 67)
+#sourceLocation(file: "src/session.ts", line: 75)
 struct Step: Equatable {
     var state: Session
     var actions: [Action]
 }
 
-#sourceLocation(file: "src/session.ts", line: 72)
+#sourceLocation(file: "src/session.ts", line: 80)
 func act(_ kind: String, _ data: Bytes, _ value: Double, _ text: String) -> Action {
-#sourceLocation(file: "src/session.ts", line: 73)
+#sourceLocation(file: "src/session.ts", line: 81)
     let a: Action = Action(kind: kind, data: data, value: value, text: text)
-#sourceLocation(file: "src/session.ts", line: 74)
+#sourceLocation(file: "src/session.ts", line: 82)
     return a
 }
 
-#sourceLocation(file: "src/session.ts", line: 77)
+#sourceLocation(file: "src/session.ts", line: 85)
 func videoAction(_ data: Bytes) -> Action {
-#sourceLocation(file: "src/session.ts", line: 78)
+#sourceLocation(file: "src/session.ts", line: 86)
     return act("video", data, 0, "")
 }
 
-#sourceLocation(file: "src/session.ts", line: 81)
+#sourceLocation(file: "src/session.ts", line: 89)
 func audioAction(_ data: Bytes) -> Action {
-#sourceLocation(file: "src/session.ts", line: 82)
+#sourceLocation(file: "src/session.ts", line: 90)
     return act("audio", data, 0, "")
 }
 
-#sourceLocation(file: "src/session.ts", line: 85)
+#sourceLocation(file: "src/session.ts", line: 93)
 func textAction(_ text: String) -> Action {
-#sourceLocation(file: "src/session.ts", line: 86)
+#sourceLocation(file: "src/session.ts", line: 94)
     return act("text", emptyBytes(), 0, text)
 }
 
-#sourceLocation(file: "src/session.ts", line: 89)
+#sourceLocation(file: "src/session.ts", line: 97)
 func simpleAction(_ kind: String, _ value: Double, _ text: String) -> Action {
-#sourceLocation(file: "src/session.ts", line: 90)
+#sourceLocation(file: "src/session.ts", line: 98)
     return act(kind, emptyBytes(), value, text)
 }
 
-#sourceLocation(file: "src/session.ts", line: 93)
+#sourceLocation(file: "src/session.ts", line: 101)
 func newSession(_ width: Double, _ height: Double, _ now: Double) -> Session {
-#sourceLocation(file: "src/session.ts", line: 94)
-    let s: Session = Session(phase: "wait", width: width, height: height, videoPos: 0, audioPos: 0, videoSeq: 0, audioSeq: 0, offset: 0, hasOffset: false, lead: START_LEAD, bitrate: START_BITRATE, gop: [], framesSinceSplice: 0, liveInitSent: false, sps: emptyBytes(), pps: emptyBytes(), audioPending: [], audioPendingPos: 0, stuckInARow: 0, lastTrouble: now, lastRamp: now)
-#sourceLocation(file: "src/session.ts", line: 100)
+#sourceLocation(file: "src/session.ts", line: 102)
+    let s: Session = Session(phase: "wait", width: width, height: height, videoPos: 0, audioPos: 0, videoSeq: 0, audioSeq: 0, offset: 0, hasOffset: false, lead: START_LEAD, bitrate: START_BITRATE, gop: [], lastGop: [], lastVideoHost: now, recentKey: emptyBytes(), hasRecentKey: false, lastSent: -1, framesSinceSplice: 0, liveInitSent: false, sps: emptyBytes(), pps: emptyBytes(), audioPending: [], audioPendingPos: 0, stuckInARow: 0, lastTrouble: now, lastRamp: now)
+#sourceLocation(file: "src/session.ts", line: 108)
     return s
 }
 
-#sourceLocation(file: "src/session.ts", line: 103)
+#sourceLocation(file: "src/session.ts", line: 111)
 func fillerFor(_ height: Double) -> FillerVideo {
-#sourceLocation(file: "src/session.ts", line: 104)
+#sourceLocation(file: "src/session.ts", line: 112)
     return height <= 720 ? filler720() : filler1080()
 }
 
-#sourceLocation(file: "src/session.ts", line: 107)
+#sourceLocation(file: "src/session.ts", line: 115)
 func configText(_ s: Session) -> String {
-#sourceLocation(file: "src/session.ts", line: 108)
+#sourceLocation(file: "src/session.ts", line: 116)
     return "{\"type\":\"config\",\"lead\":\(uniString(s.lead))}"
 }
 
-#sourceLocation(file: "src/session.ts", line: 112)
+#sourceLocation(file: "src/session.ts", line: 120)
 func filler(_ state: Session) -> Step {
-#sourceLocation(file: "src/session.ts", line: 113)
+#sourceLocation(file: "src/session.ts", line: 121)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 114)
+#sourceLocation(file: "src/session.ts", line: 122)
     let clip: FillerVideo = fillerFor(s.height)
-#sourceLocation(file: "src/session.ts", line: 115)
+#sourceLocation(file: "src/session.ts", line: 123)
     var actions: [Action] = [videoAction(videoInit(bytesFromBase64(clip.sps), bytesFromBase64(clip.pps), clip.width, clip.height)), audioAction(audioInit(bytesFromBase64(SILENT_AAC_ASC), 2, AUDIO_TIMESCALE))]
-#sourceLocation(file: "src/session.ts", line: 119)
+#sourceLocation(file: "src/session.ts", line: 127)
     do {
         var g: Double = 0
         while g < FILLER_FRAMES {
-#sourceLocation(file: "src/session.ts", line: 120)
+#sourceLocation(file: "src/session.ts", line: 128)
             var samples: [Sample] = []
-#sourceLocation(file: "src/session.ts", line: 121)
+#sourceLocation(file: "src/session.ts", line: 129)
             do {
                 var i: Double = g
                 while i < g + 15 {
-#sourceLocation(file: "src/session.ts", line: 122)
+#sourceLocation(file: "src/session.ts", line: 130)
                     let sample: Sample = Sample(data: bytesFromBase64(clip.frames[Int(i)]), duration: 3000, key: i == g)
-#sourceLocation(file: "src/session.ts", line: 123)
+#sourceLocation(file: "src/session.ts", line: 131)
                     samples = samples + [sample]
                     i += 1
                 }
             }
-#sourceLocation(file: "src/session.ts", line: 125)
+#sourceLocation(file: "src/session.ts", line: 133)
             s.videoSeq = s.videoSeq + 1
-#sourceLocation(file: "src/session.ts", line: 126)
+#sourceLocation(file: "src/session.ts", line: 134)
             actions = actions + [videoAction(fragment(s.videoSeq, s.videoPos, samples))]
-#sourceLocation(file: "src/session.ts", line: 127)
+#sourceLocation(file: "src/session.ts", line: 135)
             s.videoPos = s.videoPos + 15 * 3000
             g = g + 15
         }
     }
-#sourceLocation(file: "src/session.ts", line: 129)
+#sourceLocation(file: "src/session.ts", line: 137)
     let silence: Bytes = bytesFromBase64(SILENT_AAC_FRAME)
-#sourceLocation(file: "src/session.ts", line: 130)
+#sourceLocation(file: "src/session.ts", line: 138)
     let until: Double = (s.videoPos / VIDEO_TIMESCALE) * AUDIO_TIMESCALE
-#sourceLocation(file: "src/session.ts", line: 131)
+#sourceLocation(file: "src/session.ts", line: 139)
     while s.audioPos < until {
-#sourceLocation(file: "src/session.ts", line: 132)
+#sourceLocation(file: "src/session.ts", line: 140)
         var samples: [Sample] = []
-#sourceLocation(file: "src/session.ts", line: 133)
+#sourceLocation(file: "src/session.ts", line: 141)
         do {
             var i: Double = 0
             while i < 47 {
-#sourceLocation(file: "src/session.ts", line: 134)
+#sourceLocation(file: "src/session.ts", line: 142)
                 let sample: Sample = Sample(data: silence, duration: AAC_FRAME, key: true)
-#sourceLocation(file: "src/session.ts", line: 135)
+#sourceLocation(file: "src/session.ts", line: 143)
                 samples = samples + [sample]
                 i += 1
             }
         }
-#sourceLocation(file: "src/session.ts", line: 137)
+#sourceLocation(file: "src/session.ts", line: 145)
         s.audioSeq = s.audioSeq + 1
-#sourceLocation(file: "src/session.ts", line: 138)
+#sourceLocation(file: "src/session.ts", line: 146)
         actions = actions + [audioAction(fragment(s.audioSeq, s.audioPos, samples))]
-#sourceLocation(file: "src/session.ts", line: 139)
+#sourceLocation(file: "src/session.ts", line: 147)
         s.audioPos = s.audioPos + 47 * AAC_FRAME
     }
-#sourceLocation(file: "src/session.ts", line: 141)
+#sourceLocation(file: "src/session.ts", line: 149)
     s.phase = "filler"
-#sourceLocation(file: "src/session.ts", line: 142)
+#sourceLocation(file: "src/session.ts", line: 150)
     s.gop = []
-#sourceLocation(file: "src/session.ts", line: 143)
+#sourceLocation(file: "src/session.ts", line: 151)
+    s.lastGop = []
+#sourceLocation(file: "src/session.ts", line: 152)
     s.audioPending = []
-#sourceLocation(file: "src/session.ts", line: 144)
+#sourceLocation(file: "src/session.ts", line: 153)
     s.hasOffset = false
-#sourceLocation(file: "src/session.ts", line: 145)
+#sourceLocation(file: "src/session.ts", line: 154)
     s.liveInitSent = false
-#sourceLocation(file: "src/session.ts", line: 146)
+#sourceLocation(file: "src/session.ts", line: 155)
     s.framesSinceSplice = 0
-#sourceLocation(file: "src/session.ts", line: 147)
+#sourceLocation(file: "src/session.ts", line: 156)
     return Step(state: s, actions: actions)
 }
 
-#sourceLocation(file: "src/session.ts", line: 151)
+#sourceLocation(file: "src/session.ts", line: 160)
 func onHello(_ state: Session, _ mse: Bool) -> Step {
-#sourceLocation(file: "src/session.ts", line: 152)
+#sourceLocation(file: "src/session.ts", line: 161)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 153)
+#sourceLocation(file: "src/session.ts", line: 162)
     if !mse {
-#sourceLocation(file: "src/session.ts", line: 154)
+#sourceLocation(file: "src/session.ts", line: 163)
         s.phase = "done"
-#sourceLocation(file: "src/session.ts", line: 155)
+#sourceLocation(file: "src/session.ts", line: 164)
         return Step(state: s, actions: [simpleAction("finish", 0, "דפדפן הטלוויזיה לא מנגן את הווידאו (MSE)")])
     }
-#sourceLocation(file: "src/session.ts", line: 157)
+#sourceLocation(file: "src/session.ts", line: 166)
     s.videoPos = 0
-#sourceLocation(file: "src/session.ts", line: 158)
+#sourceLocation(file: "src/session.ts", line: 167)
     s.audioPos = 0
-#sourceLocation(file: "src/session.ts", line: 159)
+#sourceLocation(file: "src/session.ts", line: 168)
     let actions: [Action] = [textAction(configText(s)), simpleAction("bitrate", s.bitrate, "")]
-#sourceLocation(file: "src/session.ts", line: 160)
+#sourceLocation(file: "src/session.ts", line: 169)
     let f: Step = filler(s)
-#sourceLocation(file: "src/session.ts", line: 161)
+#sourceLocation(file: "src/session.ts", line: 170)
     return Step(state: f.state, actions: actions + f.actions)
 }
 
-#sourceLocation(file: "src/session.ts", line: 165)
+#sourceLocation(file: "src/session.ts", line: 174)
 func onGolive(_ state: Session) -> Step {
-#sourceLocation(file: "src/session.ts", line: 166)
+#sourceLocation(file: "src/session.ts", line: 175)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 167)
+#sourceLocation(file: "src/session.ts", line: 176)
     if s.phase != "filler" {
-#sourceLocation(file: "src/session.ts", line: 168)
+#sourceLocation(file: "src/session.ts", line: 177)
         return Step(state: s, actions: [])
     }
-#sourceLocation(file: "src/session.ts", line: 170)
+#sourceLocation(file: "src/session.ts", line: 179)
     s.phase = "live"
-#sourceLocation(file: "src/session.ts", line: 171)
+#sourceLocation(file: "src/session.ts", line: 180)
     s.gop = []
-#sourceLocation(file: "src/session.ts", line: 172)
+#sourceLocation(file: "src/session.ts", line: 181)
     s.hasOffset = false
-#sourceLocation(file: "src/session.ts", line: 173)
+#sourceLocation(file: "src/session.ts", line: 182)
     s.framesSinceSplice = 0
-#sourceLocation(file: "src/session.ts", line: 174)
+#sourceLocation(file: "src/session.ts", line: 183)
     s.liveInitSent = false
-#sourceLocation(file: "src/session.ts", line: 175)
+#sourceLocation(file: "src/session.ts", line: 184)
+    s.lastSent = -1
+#sourceLocation(file: "src/session.ts", line: 185)
     return Step(state: s, actions: [simpleAction("keyframe", 0, ""), simpleAction("log", 0, "golive")])
 }
 
-#sourceLocation(file: "src/session.ts", line: 179)
+#sourceLocation(file: "src/session.ts", line: 189)
 func flushGop(_ state: Session, _ endHost: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 180)
+#sourceLocation(file: "src/session.ts", line: 190)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 181)
+#sourceLocation(file: "src/session.ts", line: 191)
     if Double(s.gop.count) == 0 {
-#sourceLocation(file: "src/session.ts", line: 182)
+#sourceLocation(file: "src/session.ts", line: 192)
         return Step(state: s, actions: [])
     }
-#sourceLocation(file: "src/session.ts", line: 184)
+#sourceLocation(file: "src/session.ts", line: 194)
     var samples: [Sample] = []
-#sourceLocation(file: "src/session.ts", line: 185)
+#sourceLocation(file: "src/session.ts", line: 195)
     do {
         var i: Double = 0
         while i < Double(s.gop.count) {
-#sourceLocation(file: "src/session.ts", line: 186)
+#sourceLocation(file: "src/session.ts", line: 196)
             let next: Double = i + 1 < Double(s.gop.count) ? s.gop[Int(i + 1)].host : endHost
-#sourceLocation(file: "src/session.ts", line: 187)
+#sourceLocation(file: "src/session.ts", line: 197)
             var duration: Double = ((next - s.gop[Int(i)].host) * VIDEO_TIMESCALE + 0.5).rounded(.down)
-#sourceLocation(file: "src/session.ts", line: 188)
+#sourceLocation(file: "src/session.ts", line: 198)
             if duration < 300 {
-#sourceLocation(file: "src/session.ts", line: 189)
+#sourceLocation(file: "src/session.ts", line: 199)
                 duration = 300
             }
-#sourceLocation(file: "src/session.ts", line: 191)
+#sourceLocation(file: "src/session.ts", line: 201)
             if duration > VIDEO_TIMESCALE {
-#sourceLocation(file: "src/session.ts", line: 192)
+#sourceLocation(file: "src/session.ts", line: 202)
                 duration = VIDEO_TIMESCALE
             }
-#sourceLocation(file: "src/session.ts", line: 194)
+#sourceLocation(file: "src/session.ts", line: 204)
             let sample: Sample = Sample(data: s.gop[Int(i)].data, duration: duration, key: s.gop[Int(i)].key)
-#sourceLocation(file: "src/session.ts", line: 195)
+#sourceLocation(file: "src/session.ts", line: 205)
             samples = samples + [sample]
             i += 1
         }
     }
-#sourceLocation(file: "src/session.ts", line: 197)
+#sourceLocation(file: "src/session.ts", line: 207)
     s.videoSeq = s.videoSeq + 1
-#sourceLocation(file: "src/session.ts", line: 198)
+#sourceLocation(file: "src/session.ts", line: 208)
     let frag: Bytes = fragment(s.videoSeq, s.videoPos, samples)
-#sourceLocation(file: "src/session.ts", line: 199)
+#sourceLocation(file: "src/session.ts", line: 209)
     for x in samples {
-#sourceLocation(file: "src/session.ts", line: 200)
+#sourceLocation(file: "src/session.ts", line: 210)
         s.videoPos = s.videoPos + x.duration
     }
-#sourceLocation(file: "src/session.ts", line: 202)
+#sourceLocation(file: "src/session.ts", line: 212)
     s.gop = []
-#sourceLocation(file: "src/session.ts", line: 203)
+#sourceLocation(file: "src/session.ts", line: 213)
+    s.lastGop = samples
+#sourceLocation(file: "src/session.ts", line: 214)
+    s.lastSent = endHost
+#sourceLocation(file: "src/session.ts", line: 215)
     return Step(state: s, actions: [videoAction(frag)])
 }
 
-#sourceLocation(file: "src/session.ts", line: 207)
-func onVideo(_ state: Session, _ frame: Frame, _ sps: Bytes, _ pps: Bytes) -> Step {
-#sourceLocation(file: "src/session.ts", line: 208)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 209)
-    if frame.key {
-#sourceLocation(file: "src/session.ts", line: 210)
-        s.sps = sps
-#sourceLocation(file: "src/session.ts", line: 211)
-        s.pps = pps
-    }
-#sourceLocation(file: "src/session.ts", line: 213)
-    if s.phase != "live" {
-#sourceLocation(file: "src/session.ts", line: 214)
-        return Step(state: s, actions: [])
-    }
-#sourceLocation(file: "src/session.ts", line: 216)
-    var actions: [Action] = []
-#sourceLocation(file: "src/session.ts", line: 217)
-    if Double(s.gop.count) == 0 && !frame.key {
-#sourceLocation(file: "src/session.ts", line: 218)
-        return Step(state: s, actions: [])
-    }
-#sourceLocation(file: "src/session.ts", line: 220)
-    if frame.key {
-#sourceLocation(file: "src/session.ts", line: 221)
-        let flushed: Step = flushGop(s, frame.host)
-#sourceLocation(file: "src/session.ts", line: 222)
-        s = flushed.state
 #sourceLocation(file: "src/session.ts", line: 223)
-        actions = flushed.actions
+func onIdle(_ state: Session, _ now: Double) -> Step {
 #sourceLocation(file: "src/session.ts", line: 224)
-        if !s.hasOffset {
-#sourceLocation(file: "src/session.ts", line: 225)
-            s.offset = frame.host - s.videoPos / VIDEO_TIMESCALE
-#sourceLocation(file: "src/session.ts", line: 226)
-            s.hasOffset = true
-        }
-#sourceLocation(file: "src/session.ts", line: 228)
-        if !s.liveInitSent {
-#sourceLocation(file: "src/session.ts", line: 229)
-            actions = actions + [videoAction(videoInit(s.sps, s.pps, s.width, s.height))]
-#sourceLocation(file: "src/session.ts", line: 230)
-            s.liveInitSent = true
-        }
-    }
-#sourceLocation(file: "src/session.ts", line: 233)
-    s.gop = s.gop + [frame]
-#sourceLocation(file: "src/session.ts", line: 234)
-    s.framesSinceSplice = s.framesSinceSplice + 1
-#sourceLocation(file: "src/session.ts", line: 235)
-    if s.framesSinceSplice == FIRST_GOP {
-#sourceLocation(file: "src/session.ts", line: 236)
-        actions = actions + [simpleAction("keyframe", 0, "")]
-    }
-#sourceLocation(file: "src/session.ts", line: 238)
-    return Step(state: s, actions: actions)
-}
-
-#sourceLocation(file: "src/session.ts", line: 241)
-func flushAudio(_ state: Session) -> Step {
-#sourceLocation(file: "src/session.ts", line: 242)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 243)
-    if Double(s.audioPending.count) == 0 {
-#sourceLocation(file: "src/session.ts", line: 244)
+#sourceLocation(file: "src/session.ts", line: 225)
+    if s.phase != "live" {
+#sourceLocation(file: "src/session.ts", line: 226)
         return Step(state: s, actions: [])
     }
-#sourceLocation(file: "src/session.ts", line: 246)
-    var samples: [Sample] = []
-#sourceLocation(file: "src/session.ts", line: 247)
-    for f in s.audioPending {
-#sourceLocation(file: "src/session.ts", line: 248)
-        let sample: Sample = Sample(data: f, duration: AAC_FRAME, key: true)
-#sourceLocation(file: "src/session.ts", line: 249)
-        samples = samples + [sample]
+#sourceLocation(file: "src/session.ts", line: 228)
+    if s.lastSent < 0 {
+#sourceLocation(file: "src/session.ts", line: 230)
+        s.lastSent = now
+#sourceLocation(file: "src/session.ts", line: 231)
+        return Step(state: s, actions: [])
     }
-#sourceLocation(file: "src/session.ts", line: 251)
-    s.audioSeq = s.audioSeq + 1
-#sourceLocation(file: "src/session.ts", line: 252)
-    let frag: Bytes = fragment(s.audioSeq, s.audioPendingPos, samples)
-#sourceLocation(file: "src/session.ts", line: 253)
-    s.audioPending = []
-#sourceLocation(file: "src/session.ts", line: 254)
-    return Step(state: s, actions: [audioAction(frag)])
-}
-
-#sourceLocation(file: "src/session.ts", line: 257)
-func pushAudio(_ state: Session, _ data: Bytes) -> Step {
-#sourceLocation(file: "src/session.ts", line: 258)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 259)
-    if Double(s.audioPending.count) == 0 {
-#sourceLocation(file: "src/session.ts", line: 260)
-        s.audioPendingPos = s.audioPos
-    }
-#sourceLocation(file: "src/session.ts", line: 262)
-    s.audioPending = s.audioPending + [data]
-#sourceLocation(file: "src/session.ts", line: 263)
-    s.audioPos = s.audioPos + AAC_FRAME
-#sourceLocation(file: "src/session.ts", line: 264)
-    if Double(s.audioPending.count) >= AUDIO_PER_FRAGMENT {
-#sourceLocation(file: "src/session.ts", line: 265)
-        return flushAudio(s)
-    }
-#sourceLocation(file: "src/session.ts", line: 267)
-    return Step(state: s, actions: [])
-}
-
-#sourceLocation(file: "src/session.ts", line: 271)
-func fillSilence(_ state: Session, _ tvSeconds: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 272)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 273)
-    let silence: Bytes = bytesFromBase64(SILENT_AAC_FRAME)
-#sourceLocation(file: "src/session.ts", line: 274)
+#sourceLocation(file: "src/session.ts", line: 234)
     var actions: [Action] = []
-#sourceLocation(file: "src/session.ts", line: 275)
-    while s.audioPos / AUDIO_TIMESCALE + 0.0001 < tvSeconds {
-#sourceLocation(file: "src/session.ts", line: 276)
-        let pushed: Step = pushAudio(s, silence)
-#sourceLocation(file: "src/session.ts", line: 277)
-        s = pushed.state
-#sourceLocation(file: "src/session.ts", line: 278)
-        actions = actions + pushed.actions
+#sourceLocation(file: "src/session.ts", line: 235)
+    if s.hasOffset && s.liveInitSent {
+#sourceLocation(file: "src/session.ts", line: 236)
+        let filled: Step = fillSilence(s, now - s.offset - 0.3)
+#sourceLocation(file: "src/session.ts", line: 237)
+        s = filled.state
+#sourceLocation(file: "src/session.ts", line: 238)
+        actions = filled.actions
     }
+#sourceLocation(file: "src/session.ts", line: 240)
+    if now - s.lastSent < 0.4 {
+#sourceLocation(file: "src/session.ts", line: 241)
+        return Step(state: s, actions: actions)
+    }
+#sourceLocation(file: "src/session.ts", line: 244)
+    if !s.hasOffset && s.hasRecentKey {
+#sourceLocation(file: "src/session.ts", line: 245)
+        s.offset = now - s.videoPos / VIDEO_TIMESCALE
+#sourceLocation(file: "src/session.ts", line: 246)
+        s.hasOffset = true
+#sourceLocation(file: "src/session.ts", line: 247)
+        s.liveInitSent = true
+#sourceLocation(file: "src/session.ts", line: 248)
+        let start: Sample = Sample(data: s.recentKey, duration: VIDEO_TIMESCALE / 2, key: true)
+#sourceLocation(file: "src/session.ts", line: 249)
+        s.lastGop = [start]
+#sourceLocation(file: "src/session.ts", line: 250)
+        s.videoSeq = s.videoSeq + 1
+#sourceLocation(file: "src/session.ts", line: 251)
+        let frag: Bytes = fragment(s.videoSeq, s.videoPos, s.lastGop)
+#sourceLocation(file: "src/session.ts", line: 252)
+        s.videoPos = s.videoPos + start.duration
+#sourceLocation(file: "src/session.ts", line: 253)
+        s.lastSent = now
+#sourceLocation(file: "src/session.ts", line: 254)
+        let `init`: Bytes = videoInit(s.sps, s.pps, s.width, s.height)
+#sourceLocation(file: "src/session.ts", line: 255)
+        return Step(state: s, actions: actions + [videoAction(`init`), videoAction(frag), simpleAction("keyframe", 0, "")])
+    }
+#sourceLocation(file: "src/session.ts", line: 257)
+    if !s.hasOffset || !s.liveInitSent {
+#sourceLocation(file: "src/session.ts", line: 258)
+        return Step(state: s, actions: actions)
+    }
+#sourceLocation(file: "src/session.ts", line: 261)
+    if Double(s.gop.count) > 0 && now - s.lastVideoHost >= 0.4 {
+#sourceLocation(file: "src/session.ts", line: 262)
+        let flushed: Step = flushGop(s, now)
+#sourceLocation(file: "src/session.ts", line: 263)
+        var after: Session = flushed.state
+#sourceLocation(file: "src/session.ts", line: 264)
+        after.framesSinceSplice = 0
+#sourceLocation(file: "src/session.ts", line: 265)
+        return Step(state: after, actions: actions + flushed.actions + [simpleAction("keyframe", 0, "")])
+    }
+#sourceLocation(file: "src/session.ts", line: 269)
+    if Double(s.gop.count) > 0 || Double(s.lastGop.count) == 0 || s.videoPos / VIDEO_TIMESCALE > now - s.offset + 0.25 {
+#sourceLocation(file: "src/session.ts", line: 270)
+        return Step(state: s, actions: actions)
+    }
+#sourceLocation(file: "src/session.ts", line: 272)
+    s.videoSeq = s.videoSeq + 1
+#sourceLocation(file: "src/session.ts", line: 273)
+    let frag: Bytes = fragment(s.videoSeq, s.videoPos, s.lastGop)
+#sourceLocation(file: "src/session.ts", line: 274)
+    for x in s.lastGop {
+#sourceLocation(file: "src/session.ts", line: 275)
+        s.videoPos = s.videoPos + x.duration
+    }
+#sourceLocation(file: "src/session.ts", line: 277)
+    s.lastSent = now
+#sourceLocation(file: "src/session.ts", line: 279)
+    s.framesSinceSplice = 0
 #sourceLocation(file: "src/session.ts", line: 280)
-    return Step(state: s, actions: actions)
+    return Step(state: s, actions: actions + [videoAction(frag), simpleAction("keyframe", 0, "")])
 }
 
 #sourceLocation(file: "src/session.ts", line: 284)
-func onAudio(_ state: Session, _ data: Bytes, _ host: Double) -> Step {
+func onVideo(_ state: Session, _ frame: Frame, _ sps: Bytes, _ pps: Bytes) -> Step {
 #sourceLocation(file: "src/session.ts", line: 285)
     var s: Session = state
 #sourceLocation(file: "src/session.ts", line: 286)
-    if s.phase != "live" || !s.hasOffset {
+    s.lastVideoHost = frame.host
 #sourceLocation(file: "src/session.ts", line: 287)
-        return Step(state: s, actions: [])
-    }
+    if frame.key {
+#sourceLocation(file: "src/session.ts", line: 288)
+        s.sps = sps
 #sourceLocation(file: "src/session.ts", line: 289)
-    var actions: [Action] = []
+        s.pps = pps
 #sourceLocation(file: "src/session.ts", line: 290)
-    if !s.liveInitSent {
+        s.recentKey = frame.data
 #sourceLocation(file: "src/session.ts", line: 291)
-        return Step(state: s, actions: [])
+        s.hasRecentKey = true
     }
 #sourceLocation(file: "src/session.ts", line: 293)
-    let tv: Double = host - s.offset
+    if s.phase != "live" {
 #sourceLocation(file: "src/session.ts", line: 294)
-    let end: Double = s.audioPos / AUDIO_TIMESCALE
-#sourceLocation(file: "src/session.ts", line: 295)
-    if tv < end - 0.05 {
+        return Step(state: s, actions: [])
+    }
 #sourceLocation(file: "src/session.ts", line: 296)
-        return Step(state: s, actions: [])
-    }
-#sourceLocation(file: "src/session.ts", line: 298)
-    if tv > end + 0.05 {
-#sourceLocation(file: "src/session.ts", line: 299)
-        let filled: Step = fillSilence(s, tv)
-#sourceLocation(file: "src/session.ts", line: 300)
-        s = filled.state
-#sourceLocation(file: "src/session.ts", line: 301)
-        actions = filled.actions
-    }
-#sourceLocation(file: "src/session.ts", line: 303)
-    let pushed: Step = pushAudio(s, data)
-#sourceLocation(file: "src/session.ts", line: 304)
-    return Step(state: pushed.state, actions: actions + pushed.actions)
-}
-
-#sourceLocation(file: "src/session.ts", line: 308)
-func onUnderrun(_ state: Session, _ now: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 309)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 310)
-    if s.phase != "live" && s.phase != "filler" {
-#sourceLocation(file: "src/session.ts", line: 311)
-        return Step(state: s, actions: [])
-    }
-#sourceLocation(file: "src/session.ts", line: 313)
-    s.lead = min(s.lead + 0.5, MAX_LEAD)
-#sourceLocation(file: "src/session.ts", line: 314)
-    s.bitrate = max((s.bitrate / 2 + 0.5).rounded(.down), MIN_BITRATE)
-#sourceLocation(file: "src/session.ts", line: 315)
-    s.lastTrouble = now
-#sourceLocation(file: "src/session.ts", line: 316)
-    let actions: [Action] = [textAction(configText(s)), simpleAction("bitrate", s.bitrate, ""), simpleAction("log", 0, "underrun: lead \(uniString(s.lead)), bitrate \(uniString(s.bitrate))")]
-#sourceLocation(file: "src/session.ts", line: 317)
-    let f: Step = filler(s)
-#sourceLocation(file: "src/session.ts", line: 318)
-    return Step(state: f.state, actions: actions + f.actions)
-}
-
-#sourceLocation(file: "src/session.ts", line: 322)
-func onStuck(_ state: Session, _ now: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 323)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 324)
-    s.stuckInARow = s.stuckInARow + 1
-#sourceLocation(file: "src/session.ts", line: 325)
-    s.lastTrouble = now
-#sourceLocation(file: "src/session.ts", line: 326)
-    if s.stuckInARow >= 3 {
-#sourceLocation(file: "src/session.ts", line: 327)
-        s.stuckInARow = 0
-#sourceLocation(file: "src/session.ts", line: 328)
-        s.phase = "wait"
-#sourceLocation(file: "src/session.ts", line: 329)
-        return Step(state: s, actions: [simpleAction("reopen", 0, ""), simpleAction("log", 0, "stuck 3 times: reopening the page")])
-    }
-#sourceLocation(file: "src/session.ts", line: 331)
-    return onHello(s, true)
-}
-
-#sourceLocation(file: "src/session.ts", line: 335)
-func onTick(_ state: Session, _ now: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 336)
-    var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 337)
     var actions: [Action] = []
-#sourceLocation(file: "src/session.ts", line: 338)
-    if s.phase == "live" && s.hasOffset && s.liveInitSent {
-#sourceLocation(file: "src/session.ts", line: 339)
-        let filled: Step = fillSilence(s, now - s.offset - 0.3)
-#sourceLocation(file: "src/session.ts", line: 340)
-        let flushed: Step = flushAudio(filled.state)
-#sourceLocation(file: "src/session.ts", line: 341)
+#sourceLocation(file: "src/session.ts", line: 297)
+    if Double(s.gop.count) == 0 && !frame.key {
+#sourceLocation(file: "src/session.ts", line: 298)
+        return Step(state: s, actions: [])
+    }
+#sourceLocation(file: "src/session.ts", line: 300)
+    if frame.key {
+#sourceLocation(file: "src/session.ts", line: 301)
+        let flushed: Step = flushGop(s, frame.host)
+#sourceLocation(file: "src/session.ts", line: 302)
         s = flushed.state
-#sourceLocation(file: "src/session.ts", line: 342)
-        actions = filled.actions + flushed.actions
-#sourceLocation(file: "src/session.ts", line: 343)
-        if now - s.lastTrouble >= 10 && now - s.lastRamp >= 10 && s.bitrate < MAX_BITRATE {
-#sourceLocation(file: "src/session.ts", line: 344)
-            s.bitrate = min(s.bitrate + 1000000, MAX_BITRATE)
-#sourceLocation(file: "src/session.ts", line: 345)
-            s.lastRamp = now
-#sourceLocation(file: "src/session.ts", line: 346)
-            s.stuckInARow = 0
-#sourceLocation(file: "src/session.ts", line: 347)
-            actions = actions + [simpleAction("bitrate", s.bitrate, "")]
+#sourceLocation(file: "src/session.ts", line: 303)
+        actions = flushed.actions
+#sourceLocation(file: "src/session.ts", line: 304)
+        if !s.hasOffset {
+#sourceLocation(file: "src/session.ts", line: 305)
+            s.offset = frame.host - s.videoPos / VIDEO_TIMESCALE
+#sourceLocation(file: "src/session.ts", line: 306)
+            s.hasOffset = true
+        }
+#sourceLocation(file: "src/session.ts", line: 308)
+        if !s.liveInitSent {
+#sourceLocation(file: "src/session.ts", line: 309)
+            actions = actions + [videoAction(videoInit(s.sps, s.pps, s.width, s.height))]
+#sourceLocation(file: "src/session.ts", line: 310)
+            s.liveInitSent = true
         }
     }
-#sourceLocation(file: "src/session.ts", line: 350)
+#sourceLocation(file: "src/session.ts", line: 313)
+    s.gop = s.gop + [frame]
+#sourceLocation(file: "src/session.ts", line: 314)
+    s.framesSinceSplice = s.framesSinceSplice + 1
+#sourceLocation(file: "src/session.ts", line: 315)
+    if s.framesSinceSplice == FIRST_GOP {
+#sourceLocation(file: "src/session.ts", line: 316)
+        actions = actions + [simpleAction("keyframe", 0, "")]
+    }
+#sourceLocation(file: "src/session.ts", line: 318)
     return Step(state: s, actions: actions)
 }
 
-#sourceLocation(file: "src/session.ts", line: 354)
-func onBacklog(_ state: Session, _ seconds: Double, _ now: Double) -> Step {
-#sourceLocation(file: "src/session.ts", line: 355)
+#sourceLocation(file: "src/session.ts", line: 321)
+func flushAudio(_ state: Session) -> Step {
+#sourceLocation(file: "src/session.ts", line: 322)
     var s: Session = state
-#sourceLocation(file: "src/session.ts", line: 356)
-    if seconds > 1 && now - s.lastTrouble > 2 {
-#sourceLocation(file: "src/session.ts", line: 357)
-        s.bitrate = max((s.bitrate / 2 + 0.5).rounded(.down), MIN_BITRATE)
-#sourceLocation(file: "src/session.ts", line: 358)
-        s.lastTrouble = now
-#sourceLocation(file: "src/session.ts", line: 359)
-        return Step(state: s, actions: [simpleAction("bitrate", s.bitrate, "")])
+#sourceLocation(file: "src/session.ts", line: 323)
+    if Double(s.audioPending.count) == 0 {
+#sourceLocation(file: "src/session.ts", line: 324)
+        return Step(state: s, actions: [])
     }
-#sourceLocation(file: "src/session.ts", line: 361)
+#sourceLocation(file: "src/session.ts", line: 326)
+    var samples: [Sample] = []
+#sourceLocation(file: "src/session.ts", line: 327)
+    for f in s.audioPending {
+#sourceLocation(file: "src/session.ts", line: 328)
+        let sample: Sample = Sample(data: f, duration: AAC_FRAME, key: true)
+#sourceLocation(file: "src/session.ts", line: 329)
+        samples = samples + [sample]
+    }
+#sourceLocation(file: "src/session.ts", line: 331)
+    s.audioSeq = s.audioSeq + 1
+#sourceLocation(file: "src/session.ts", line: 332)
+    let frag: Bytes = fragment(s.audioSeq, s.audioPendingPos, samples)
+#sourceLocation(file: "src/session.ts", line: 333)
+    s.audioPending = []
+#sourceLocation(file: "src/session.ts", line: 334)
+    return Step(state: s, actions: [audioAction(frag)])
+}
+
+#sourceLocation(file: "src/session.ts", line: 337)
+func pushAudio(_ state: Session, _ data: Bytes) -> Step {
+#sourceLocation(file: "src/session.ts", line: 338)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 339)
+    if Double(s.audioPending.count) == 0 {
+#sourceLocation(file: "src/session.ts", line: 340)
+        s.audioPendingPos = s.audioPos
+    }
+#sourceLocation(file: "src/session.ts", line: 342)
+    s.audioPending = s.audioPending + [data]
+#sourceLocation(file: "src/session.ts", line: 343)
+    s.audioPos = s.audioPos + AAC_FRAME
+#sourceLocation(file: "src/session.ts", line: 344)
+    if Double(s.audioPending.count) >= AUDIO_PER_FRAGMENT {
+#sourceLocation(file: "src/session.ts", line: 345)
+        return flushAudio(s)
+    }
+#sourceLocation(file: "src/session.ts", line: 347)
     return Step(state: s, actions: [])
 }
 
+#sourceLocation(file: "src/session.ts", line: 351)
+func fillSilence(_ state: Session, _ tvSeconds: Double) -> Step {
+#sourceLocation(file: "src/session.ts", line: 352)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 353)
+    let silence: Bytes = bytesFromBase64(SILENT_AAC_FRAME)
+#sourceLocation(file: "src/session.ts", line: 354)
+    var actions: [Action] = []
+#sourceLocation(file: "src/session.ts", line: 355)
+    while s.audioPos / AUDIO_TIMESCALE + 0.0001 < tvSeconds {
+#sourceLocation(file: "src/session.ts", line: 356)
+        let pushed: Step = pushAudio(s, silence)
+#sourceLocation(file: "src/session.ts", line: 357)
+        s = pushed.state
+#sourceLocation(file: "src/session.ts", line: 358)
+        actions = actions + pushed.actions
+    }
+#sourceLocation(file: "src/session.ts", line: 360)
+    return Step(state: s, actions: actions)
+}
+
 #sourceLocation(file: "src/session.ts", line: 364)
-func onPageClosed(_ state: Session) -> Step {
+func onAudio(_ state: Session, _ data: Bytes, _ host: Double) -> Step {
 #sourceLocation(file: "src/session.ts", line: 365)
     var s: Session = state
 #sourceLocation(file: "src/session.ts", line: 366)
-    s.phase = "wait"
+    if s.phase != "live" || !s.hasOffset {
 #sourceLocation(file: "src/session.ts", line: 367)
+        return Step(state: s, actions: [])
+    }
+#sourceLocation(file: "src/session.ts", line: 369)
+    var actions: [Action] = []
+#sourceLocation(file: "src/session.ts", line: 370)
+    if !s.liveInitSent {
+#sourceLocation(file: "src/session.ts", line: 371)
+        return Step(state: s, actions: [])
+    }
+#sourceLocation(file: "src/session.ts", line: 373)
+    let tv: Double = host - s.offset
+#sourceLocation(file: "src/session.ts", line: 374)
+    let end: Double = s.audioPos / AUDIO_TIMESCALE
+#sourceLocation(file: "src/session.ts", line: 375)
+    if tv < end - 0.05 {
+#sourceLocation(file: "src/session.ts", line: 376)
+        return Step(state: s, actions: [])
+    }
+#sourceLocation(file: "src/session.ts", line: 378)
+    if tv > end + 0.05 {
+#sourceLocation(file: "src/session.ts", line: 379)
+        let filled: Step = fillSilence(s, tv)
+#sourceLocation(file: "src/session.ts", line: 380)
+        s = filled.state
+#sourceLocation(file: "src/session.ts", line: 381)
+        actions = filled.actions
+    }
+#sourceLocation(file: "src/session.ts", line: 383)
+    let pushed: Step = pushAudio(s, data)
+#sourceLocation(file: "src/session.ts", line: 384)
+    return Step(state: pushed.state, actions: actions + pushed.actions)
+}
+
+#sourceLocation(file: "src/session.ts", line: 388)
+func onUnderrun(_ state: Session, _ now: Double, _ pos: Double) -> Step {
+#sourceLocation(file: "src/session.ts", line: 389)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 390)
+    if s.phase != "live" && s.phase != "filler" {
+#sourceLocation(file: "src/session.ts", line: 391)
+        return Step(state: s, actions: [])
+    }
+#sourceLocation(file: "src/session.ts", line: 395)
+    if pos >= 0 && pos * VIDEO_TIMESCALE < s.videoPos {
+#sourceLocation(file: "src/session.ts", line: 396)
+        s.videoPos = (pos * VIDEO_TIMESCALE + 0.5).rounded(.down)
+    }
+#sourceLocation(file: "src/session.ts", line: 398)
+    if pos >= 0 && pos * AUDIO_TIMESCALE < s.audioPos {
+#sourceLocation(file: "src/session.ts", line: 399)
+        s.audioPos = (pos * AUDIO_TIMESCALE + 0.5).rounded(.down)
+    }
+#sourceLocation(file: "src/session.ts", line: 401)
+    s.lead = min(s.lead + 0.5, MAX_LEAD)
+#sourceLocation(file: "src/session.ts", line: 402)
+    s.bitrate = max((s.bitrate / 2 + 0.5).rounded(.down), MIN_BITRATE)
+#sourceLocation(file: "src/session.ts", line: 403)
+    s.lastTrouble = now
+#sourceLocation(file: "src/session.ts", line: 404)
+    let actions: [Action] = [textAction(configText(s)), simpleAction("bitrate", s.bitrate, ""), simpleAction("log", 0, "underrun: lead \(uniString(s.lead)), bitrate \(uniString(s.bitrate))")]
+#sourceLocation(file: "src/session.ts", line: 405)
+    let f: Step = filler(s)
+#sourceLocation(file: "src/session.ts", line: 406)
+    return Step(state: f.state, actions: actions + f.actions)
+}
+
+#sourceLocation(file: "src/session.ts", line: 410)
+func onStuck(_ state: Session, _ now: Double) -> Step {
+#sourceLocation(file: "src/session.ts", line: 411)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 412)
+    s.stuckInARow = s.stuckInARow + 1
+#sourceLocation(file: "src/session.ts", line: 413)
+    s.lastTrouble = now
+#sourceLocation(file: "src/session.ts", line: 414)
+    if s.stuckInARow >= 3 {
+#sourceLocation(file: "src/session.ts", line: 415)
+        s.stuckInARow = 0
+#sourceLocation(file: "src/session.ts", line: 416)
+        s.phase = "wait"
+#sourceLocation(file: "src/session.ts", line: 417)
+        return Step(state: s, actions: [simpleAction("reopen", 0, ""), simpleAction("log", 0, "stuck 3 times: reopening the page")])
+    }
+#sourceLocation(file: "src/session.ts", line: 419)
+    return onHello(s, true)
+}
+
+#sourceLocation(file: "src/session.ts", line: 423)
+func onTick(_ state: Session, _ now: Double) -> Step {
+#sourceLocation(file: "src/session.ts", line: 424)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 425)
+    var actions: [Action] = []
+#sourceLocation(file: "src/session.ts", line: 426)
+    if s.phase == "live" && s.hasOffset && s.liveInitSent {
+#sourceLocation(file: "src/session.ts", line: 427)
+        let filled: Step = fillSilence(s, now - s.offset - 0.3)
+#sourceLocation(file: "src/session.ts", line: 428)
+        let flushed: Step = flushAudio(filled.state)
+#sourceLocation(file: "src/session.ts", line: 429)
+        s = flushed.state
+#sourceLocation(file: "src/session.ts", line: 430)
+        actions = filled.actions + flushed.actions
+#sourceLocation(file: "src/session.ts", line: 431)
+        if now - s.lastTrouble >= 10 && now - s.lastRamp >= 10 && s.bitrate < MAX_BITRATE {
+#sourceLocation(file: "src/session.ts", line: 432)
+            s.bitrate = min(s.bitrate + 1000000, MAX_BITRATE)
+#sourceLocation(file: "src/session.ts", line: 433)
+            s.lastRamp = now
+#sourceLocation(file: "src/session.ts", line: 434)
+            s.stuckInARow = 0
+#sourceLocation(file: "src/session.ts", line: 435)
+            actions = actions + [simpleAction("bitrate", s.bitrate, "")]
+        }
+    }
+#sourceLocation(file: "src/session.ts", line: 438)
+    return Step(state: s, actions: actions)
+}
+
+#sourceLocation(file: "src/session.ts", line: 442)
+func onBacklog(_ state: Session, _ seconds: Double, _ now: Double) -> Step {
+#sourceLocation(file: "src/session.ts", line: 443)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 444)
+    if seconds > 1 && now - s.lastTrouble > 2 {
+#sourceLocation(file: "src/session.ts", line: 445)
+        s.bitrate = max((s.bitrate / 2 + 0.5).rounded(.down), MIN_BITRATE)
+#sourceLocation(file: "src/session.ts", line: 446)
+        s.lastTrouble = now
+#sourceLocation(file: "src/session.ts", line: 447)
+        return Step(state: s, actions: [simpleAction("bitrate", s.bitrate, "")])
+    }
+#sourceLocation(file: "src/session.ts", line: 449)
+    return Step(state: s, actions: [])
+}
+
+#sourceLocation(file: "src/session.ts", line: 452)
+func onPageClosed(_ state: Session) -> Step {
+#sourceLocation(file: "src/session.ts", line: 453)
+    var s: Session = state
+#sourceLocation(file: "src/session.ts", line: 454)
+    s.phase = "wait"
+#sourceLocation(file: "src/session.ts", line: 455)
     return Step(state: s, actions: [])
 }
 
