@@ -22,7 +22,7 @@ final class GoldenTests: XCTestCase {
         check("runtime.u64", hexOf(u64(1099511627781)))
         check("runtime.sha1", sha1Base64("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
         check("runtime.json", (jsonText("{\"a\":{\"b\":[1,{\"c\":\"x\"}]},\"n\":2.5}", "a.b.1.c") ?? "") + "|" + uniString(jsonNumber("{\"n\":2.5}", "n")!))
-        check("runtime.quote", jsonQuote("a\"b\c\nשלום"))
+        check("runtime.quote", jsonQuote("a\"b\\c\nשלום"))
     }
 
     func testWebSocket() {
