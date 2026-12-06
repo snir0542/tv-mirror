@@ -2,21 +2,46 @@
 import Foundation
 import SwiftUI
 
-#sourceLocation(file: "src/screen.tsx", line: 6)
+#sourceLocation(file: "src/screen.tsx", line: 7)
 struct MirrorScreen: View {
     @State var status: String = ""
+    @State var searching: Bool = false
 
     var body: some View {
-#sourceLocation(file: "src/screen.tsx", line: 10)
-        VStack(spacing: 24) {
-#sourceLocation(file: "src/screen.tsx", line: 11)
+#sourceLocation(file: "src/screen.tsx", line: 12)
+        VStack(spacing: 20) {
+#sourceLocation(file: "src/screen.tsx", line: 13)
             Text("TV Mirror")
             .font(.title.bold())
-#sourceLocation(file: "src/screen.tsx", line: 12)
+#sourceLocation(file: "src/screen.tsx", line: 14)
+            Text("משקפים את מסך הטלפון לטלוויזיה בדפדפן שלה")
+            .font(.caption).foregroundStyle(.secondary)
+#sourceLocation(file: "src/screen.tsx", line: 15)
+            Button {
+#sourceLocation(file: "src/screen.tsx", line: 19)
+                searching = true
+#sourceLocation(file: "src/screen.tsx", line: 20)
+                status = "מחפש טלוויזיות ברשת..."
+#sourceLocation(file: "src/screen.tsx", line: 21)
+                findTvs([], 2, { tvs in
+#sourceLocation(file: "src/screen.tsx", line: 22)
+                    searching = false
+#sourceLocation(file: "src/screen.tsx", line: 23)
+                    status = tvsText(tvs)
+#sourceLocation(file: "src/screen.tsx", line: 21)
+                })
+#sourceLocation(file: "src/screen.tsx", line: 15)
+            } label: {
+                Text("חיפוש טלוויזיות")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(searching)
+#sourceLocation(file: "src/screen.tsx", line: 29)
             Text(status)
-#sourceLocation(file: "src/screen.tsx", line: 10)
+#sourceLocation(file: "src/screen.tsx", line: 12)
         }
-        .padding(16)
+        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
