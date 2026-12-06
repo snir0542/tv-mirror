@@ -1,0 +1,48 @@
+name: iOS
+
+# Builds the iPhone app from the committed Uni output (build/ios) and the native hosts (ios/).
+# The Uni compiler is not in this repo: run `npm run build` on the PC and commit build/ before pushing.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project TVMirror.xcodeproj -scheme TVMirror \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee ../build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+
+      - name: Package the IPA
+        run: |
+          mkdir Payload
+          cp -R ios/DerivedData/Build/Products/Release-iphoneos/TVMirror.app Payload/
+          ls Payload/TVMirror.app/PlugIns
+          zip -qry TVMirror.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVMirror-ipa
+          path: TVMirror.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
