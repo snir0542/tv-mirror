@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  findTvs, headerValue, hostOf, hostsAround, isLg, locationOf, parseDescription, pickTv, searchMessage, tvsText, xmlText,
+  findTvs, hostOf, hostsAround, isLg, locationOf, parseDescription, pickTv, searchMessage, tvsText, xmlText,
   type TvInfo,
 } from '../src/discovery'
+import { headerValue } from '../src/http'
 import { PREVIEW_DESCRIPTION, PREVIEW_REPLY, PREVIEW_TV_IP, PREVIEW_TV_LOCATION } from '../src/platform.web'
 
 const lg: TvInfo = { name: '[LG] webOS TV OLED55B7V', host: '192.168.1.122', location: 'http://192.168.1.122:1990/x.xml', manufacturer: 'LG Electronics.' }

@@ -5,6 +5,7 @@
 // /24 gets a unicast M-SEARCH on port 1900; UPnP devices answer those too. Each answer
 // points (LOCATION) at a device description, which has the TV's name and maker.
 
+import { headerValue } from './http'
 import { httpGet, localIp, udpSearch } from './platform'
 
 export interface TvInfo {
@@ -19,18 +20,6 @@ export const SEARCH_TARGETS: string[] = ['urn:schemas-upnp-org:device:MediaRende
 
 export function searchMessage(target: string): string {
   return `M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: ${target}\r\n\r\n`
-}
-
-/** The value of a header in an HTTP-like message (SSDP replies), any case, or null. */
-export function headerValue(message: string, name: string): string | null {
-  const wanted = name.toLowerCase()
-  for (const line of message.split('\n')) {
-    const colon = line.indexOf(':')
-    if (colon > 0 && line.slice(0, colon).trim().toLowerCase() === wanted) {
-      return line.slice(colon + 1).trim()
-    }
-  }
-  return null
 }
 
 /** The LOCATION of an SSDP search reply, or null when it is not a 200 reply with one. */

@@ -3,7 +3,7 @@
 
 package com.tvmirror.uni
 
-// src/discovery.ts:10
+// src/discovery.ts:11
 data class TvInfo(
     var name: String,
     var host: String,
@@ -11,27 +11,15 @@ data class TvInfo(
     var manufacturer: String,
 )
 
-// src/discovery.ts:18
+// src/discovery.ts:19
 val SEARCH_TARGETS: List<String> = listOf("urn:schemas-upnp-org:device:MediaRenderer:1", "urn:lge-com:service:webos-second-screen:1")
 
-// src/discovery.ts:20
+// src/discovery.ts:21
 fun searchMessage(target: String): String {
     return "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: ${target}\r\n\r\n"
 }
 
-// src/discovery.ts:25
-fun headerValue(message: String, name: String): String? {
-    val wanted: String = name.lowercase()
-    for (line in uniSplit(message, "\n")) {
-        val colon: Double = uniIndexOf(line, ":")
-        if (colon > 0.0 && uniSlice(line, 0.0, colon).trim().lowercase() == wanted) {
-            return uniSlice(line, colon + 1.0).trim()
-        }
-    }
-    return null
-}
-
-// src/discovery.ts:37
+// src/discovery.ts:26
 fun locationOf(reply: String): String? {
     if (!reply.startsWith("HTTP/1.1 200")) {
         return null
@@ -43,7 +31,7 @@ fun locationOf(reply: String): String? {
     return location!!
 }
 
-// src/discovery.ts:49
+// src/discovery.ts:38
 fun hostOf(url: String): String {
     val start: Double = uniIndexOf(url, "://") + 3.0
     var end: Double = start
@@ -53,12 +41,12 @@ fun hostOf(url: String): String {
     return uniSlice(url, start, end)
 }
 
-// src/discovery.ts:58
+// src/discovery.ts:47
 fun decodeEntities(text: String): String {
     return uniSplit(uniSplit(uniSplit(uniSplit(uniSplit(text, "&lt;").joinToString("<"), "&gt;").joinToString(">"), "&quot;").joinToString("\""), "&apos;").joinToString("'"), "&amp;").joinToString("&")
 }
 
-// src/discovery.ts:68
+// src/discovery.ts:57
 fun xmlText(xml: String, tag: String): String? {
     val open: Double = uniIndexOf(xml, "<${tag}>")
     if (open < 0.0) {
@@ -72,7 +60,7 @@ fun xmlText(xml: String, tag: String): String? {
     return decodeEntities(uniSlice(xml, start, close).trim())
 }
 
-// src/discovery.ts:82
+// src/discovery.ts:71
 fun parseDescription(xml: String, location: String): TvInfo? {
     val name: String? = xmlText(xml, "friendlyName")
     if (name == null) {
@@ -83,7 +71,7 @@ fun parseDescription(xml: String, location: String): TvInfo? {
     return tv
 }
 
-// src/discovery.ts:93
+// src/discovery.ts:82
 fun hostsAround(ip: String): List<String> {
     val parts: List<String> = uniSplit(ip, ".")
     if (parts.size.toDouble() != 4.0) {
@@ -104,13 +92,13 @@ fun hostsAround(ip: String): List<String> {
     return hosts
 }
 
-// src/discovery.ts:109
+// src/discovery.ts:98
 fun isLg(tv: TvInfo): Boolean {
     val text: String = "${tv.manufacturer} ${tv.name}".lowercase()
     return text.contains("lg ") || text.contains("lg electronics") || text.contains("webos") || text.startsWith("[lg]")
 }
 
-// src/discovery.ts:115
+// src/discovery.ts:104
 fun pickTv(tvs: List<TvInfo>, lastHost: String?): TvInfo? {
     for (tv in tvs) {
         if (lastHost != null && tv.host == lastHost!!) {
@@ -128,7 +116,7 @@ fun pickTv(tvs: List<TvInfo>, lastHost: String?): TvInfo? {
     return null
 }
 
-// src/discovery.ts:133
+// src/discovery.ts:122
 fun tvsText(tvs: List<TvInfo>): String {
     if (tvs.size.toDouble() == 0.0) {
         return "לא נמצאה טלוויזיה. בדקו שהטלוויזיה דולקת ושהטלפון באותה רשת Wi-Fi (ובאייפון: שהותרה גישה לרשת המקומית)."
@@ -136,7 +124,7 @@ fun tvsText(tvs: List<TvInfo>): String {
     return tvs.map({ tv -> "${tv.name} (${tv.host})" }).joinToString("\n")
 }
 
-// src/discovery.ts:141
+// src/discovery.ts:130
 fun findTvs(hosts: List<String>, seconds: Double, onDone: (List<TvInfo>) -> Unit) {
     var targets: List<String> = hosts
     if (targets.size.toDouble() == 0.0) {
@@ -160,7 +148,7 @@ fun findTvs(hosts: List<String>, seconds: Double, onDone: (List<TvInfo>) -> Unit
     })
 }
 
-// src/discovery.ts:164
+// src/discovery.ts:153
 fun describeAll(locations: List<String>, found: List<TvInfo>, onDone: (List<TvInfo>) -> Unit) {
     if (locations.size.toDouble() == 0.0) {
         onDone(found)

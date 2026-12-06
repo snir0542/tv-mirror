@@ -2,7 +2,7 @@
 import Foundation
 import SwiftUI
 
-#sourceLocation(file: "src/discovery.ts", line: 10)
+#sourceLocation(file: "src/discovery.ts", line: 11)
 struct TvInfo: Equatable {
     var name: String
     var host: String
@@ -10,249 +10,231 @@ struct TvInfo: Equatable {
     var manufacturer: String
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 18)
+#sourceLocation(file: "src/discovery.ts", line: 19)
 let SEARCH_TARGETS: [String] = ["urn:schemas-upnp-org:device:MediaRenderer:1", "urn:lge-com:service:webos-second-screen:1"]
 
-#sourceLocation(file: "src/discovery.ts", line: 20)
-func searchMessage(_ target: String) -> String {
 #sourceLocation(file: "src/discovery.ts", line: 21)
+func searchMessage(_ target: String) -> String {
+#sourceLocation(file: "src/discovery.ts", line: 22)
     return "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: \(target)\r\n\r\n"
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 25)
-func headerValue(_ message: String, _ name: String) -> String? {
 #sourceLocation(file: "src/discovery.ts", line: 26)
-    let wanted: String = name.lowercased()
-#sourceLocation(file: "src/discovery.ts", line: 27)
-    for line in uniSplit(message, "\n") {
-#sourceLocation(file: "src/discovery.ts", line: 28)
-        let colon: Double = uniIndexOf(line, ":")
-#sourceLocation(file: "src/discovery.ts", line: 29)
-        if colon > 0 && uniSlice(line, 0, colon).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == wanted {
-#sourceLocation(file: "src/discovery.ts", line: 30)
-            return uniSlice(line, colon + 1).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-    }
-#sourceLocation(file: "src/discovery.ts", line: 33)
-    return nil
-}
-
-#sourceLocation(file: "src/discovery.ts", line: 37)
 func locationOf(_ reply: String) -> String? {
-#sourceLocation(file: "src/discovery.ts", line: 38)
+#sourceLocation(file: "src/discovery.ts", line: 27)
     if !reply.hasPrefix("HTTP/1.1 200") {
-#sourceLocation(file: "src/discovery.ts", line: 39)
+#sourceLocation(file: "src/discovery.ts", line: 28)
         return nil
     }
-#sourceLocation(file: "src/discovery.ts", line: 41)
+#sourceLocation(file: "src/discovery.ts", line: 30)
     let location: String? = headerValue(reply, "location")
-#sourceLocation(file: "src/discovery.ts", line: 42)
+#sourceLocation(file: "src/discovery.ts", line: 31)
     if location == nil || !location!.hasPrefix("http://") {
-#sourceLocation(file: "src/discovery.ts", line: 43)
+#sourceLocation(file: "src/discovery.ts", line: 32)
         return nil
     }
-#sourceLocation(file: "src/discovery.ts", line: 45)
+#sourceLocation(file: "src/discovery.ts", line: 34)
     return location!
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 49)
+#sourceLocation(file: "src/discovery.ts", line: 38)
 func hostOf(_ url: String) -> String {
-#sourceLocation(file: "src/discovery.ts", line: 50)
+#sourceLocation(file: "src/discovery.ts", line: 39)
     let start: Double = uniIndexOf(url, "://") + 3
-#sourceLocation(file: "src/discovery.ts", line: 51)
+#sourceLocation(file: "src/discovery.ts", line: 40)
     var end: Double = start
-#sourceLocation(file: "src/discovery.ts", line: 52)
+#sourceLocation(file: "src/discovery.ts", line: 41)
     while end < uniLen(url) && uniSlice(url, end, end + 1) != ":" && uniSlice(url, end, end + 1) != "/" {
-#sourceLocation(file: "src/discovery.ts", line: 53)
+#sourceLocation(file: "src/discovery.ts", line: 42)
         end = end + 1
     }
-#sourceLocation(file: "src/discovery.ts", line: 55)
+#sourceLocation(file: "src/discovery.ts", line: 44)
     return uniSlice(url, start, end)
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 58)
+#sourceLocation(file: "src/discovery.ts", line: 47)
 func decodeEntities(_ text: String) -> String {
-#sourceLocation(file: "src/discovery.ts", line: 59)
+#sourceLocation(file: "src/discovery.ts", line: 48)
     return uniSplit(uniSplit(uniSplit(uniSplit(uniSplit(text, "&lt;").joined(separator: "<"), "&gt;").joined(separator: ">"), "&quot;").joined(separator: "\""), "&apos;").joined(separator: "'"), "&amp;").joined(separator: "&")
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 68)
+#sourceLocation(file: "src/discovery.ts", line: 57)
 func xmlText(_ xml: String, _ tag: String) -> String? {
-#sourceLocation(file: "src/discovery.ts", line: 69)
+#sourceLocation(file: "src/discovery.ts", line: 58)
     let `open`: Double = uniIndexOf(xml, "<\(tag)>")
-#sourceLocation(file: "src/discovery.ts", line: 70)
+#sourceLocation(file: "src/discovery.ts", line: 59)
     if `open` < 0 {
-#sourceLocation(file: "src/discovery.ts", line: 71)
+#sourceLocation(file: "src/discovery.ts", line: 60)
         return nil
     }
-#sourceLocation(file: "src/discovery.ts", line: 73)
+#sourceLocation(file: "src/discovery.ts", line: 62)
     let start: Double = `open` + uniLen(tag) + 2
-#sourceLocation(file: "src/discovery.ts", line: 74)
+#sourceLocation(file: "src/discovery.ts", line: 63)
     let close: Double = uniIndexOf(xml, "</\(tag)>", start)
-#sourceLocation(file: "src/discovery.ts", line: 75)
+#sourceLocation(file: "src/discovery.ts", line: 64)
     if close < 0 {
-#sourceLocation(file: "src/discovery.ts", line: 76)
+#sourceLocation(file: "src/discovery.ts", line: 65)
         return nil
     }
-#sourceLocation(file: "src/discovery.ts", line: 78)
+#sourceLocation(file: "src/discovery.ts", line: 67)
     return decodeEntities(uniSlice(xml, start, close).trimmingCharacters(in: .whitespacesAndNewlines))
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 82)
+#sourceLocation(file: "src/discovery.ts", line: 71)
 func parseDescription(_ xml: String, _ location: String) -> TvInfo? {
-#sourceLocation(file: "src/discovery.ts", line: 83)
+#sourceLocation(file: "src/discovery.ts", line: 72)
     let name: String? = xmlText(xml, "friendlyName")
-#sourceLocation(file: "src/discovery.ts", line: 84)
+#sourceLocation(file: "src/discovery.ts", line: 73)
     if name == nil {
-#sourceLocation(file: "src/discovery.ts", line: 85)
+#sourceLocation(file: "src/discovery.ts", line: 74)
         return nil
     }
-#sourceLocation(file: "src/discovery.ts", line: 87)
+#sourceLocation(file: "src/discovery.ts", line: 76)
     let maker: String? = xmlText(xml, "manufacturer")
-#sourceLocation(file: "src/discovery.ts", line: 88)
+#sourceLocation(file: "src/discovery.ts", line: 77)
     let tv: TvInfo = TvInfo(name: name!, host: hostOf(location), location: location, manufacturer: maker != nil ? maker! : "")
-#sourceLocation(file: "src/discovery.ts", line: 89)
+#sourceLocation(file: "src/discovery.ts", line: 78)
     return tv
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 93)
+#sourceLocation(file: "src/discovery.ts", line: 82)
 func hostsAround(_ ip: String) -> [String] {
-#sourceLocation(file: "src/discovery.ts", line: 94)
+#sourceLocation(file: "src/discovery.ts", line: 83)
     let parts: [String] = uniSplit(ip, ".")
-#sourceLocation(file: "src/discovery.ts", line: 95)
+#sourceLocation(file: "src/discovery.ts", line: 84)
     if Double(parts.count) != 4 {
-#sourceLocation(file: "src/discovery.ts", line: 96)
+#sourceLocation(file: "src/discovery.ts", line: 85)
         return []
     }
-#sourceLocation(file: "src/discovery.ts", line: 98)
+#sourceLocation(file: "src/discovery.ts", line: 87)
     let prefix: String = "\(parts[0]).\(parts[1]).\(parts[2])."
-#sourceLocation(file: "src/discovery.ts", line: 99)
+#sourceLocation(file: "src/discovery.ts", line: 88)
     var hosts: [String] = []
-#sourceLocation(file: "src/discovery.ts", line: 100)
+#sourceLocation(file: "src/discovery.ts", line: 89)
     do {
         var i: Double = 1
         while i < 255 {
-#sourceLocation(file: "src/discovery.ts", line: 101)
+#sourceLocation(file: "src/discovery.ts", line: 90)
             let host: String = prefix + uniString(i)
-#sourceLocation(file: "src/discovery.ts", line: 102)
+#sourceLocation(file: "src/discovery.ts", line: 91)
             if host != ip {
-#sourceLocation(file: "src/discovery.ts", line: 103)
+#sourceLocation(file: "src/discovery.ts", line: 92)
                 hosts = hosts + [host]
             }
             i += 1
         }
     }
-#sourceLocation(file: "src/discovery.ts", line: 106)
+#sourceLocation(file: "src/discovery.ts", line: 95)
     return hosts
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 109)
+#sourceLocation(file: "src/discovery.ts", line: 98)
 func isLg(_ tv: TvInfo) -> Bool {
-#sourceLocation(file: "src/discovery.ts", line: 110)
+#sourceLocation(file: "src/discovery.ts", line: 99)
     let text: String = "\(tv.manufacturer) \(tv.name)".lowercased()
-#sourceLocation(file: "src/discovery.ts", line: 111)
+#sourceLocation(file: "src/discovery.ts", line: 100)
     return text.contains("lg ") || text.contains("lg electronics") || text.contains("webos") || text.hasPrefix("[lg]")
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 115)
+#sourceLocation(file: "src/discovery.ts", line: 104)
 func pickTv(_ tvs: [TvInfo], _ lastHost: String?) -> TvInfo? {
-#sourceLocation(file: "src/discovery.ts", line: 116)
+#sourceLocation(file: "src/discovery.ts", line: 105)
     for tv in tvs {
-#sourceLocation(file: "src/discovery.ts", line: 117)
+#sourceLocation(file: "src/discovery.ts", line: 106)
         if lastHost != nil && tv.host == lastHost! {
-#sourceLocation(file: "src/discovery.ts", line: 118)
+#sourceLocation(file: "src/discovery.ts", line: 107)
             return tv
         }
     }
-#sourceLocation(file: "src/discovery.ts", line: 121)
+#sourceLocation(file: "src/discovery.ts", line: 110)
     for tv in tvs {
-#sourceLocation(file: "src/discovery.ts", line: 122)
+#sourceLocation(file: "src/discovery.ts", line: 111)
         if isLg(tv) {
-#sourceLocation(file: "src/discovery.ts", line: 123)
+#sourceLocation(file: "src/discovery.ts", line: 112)
             return tv
         }
     }
-#sourceLocation(file: "src/discovery.ts", line: 126)
+#sourceLocation(file: "src/discovery.ts", line: 115)
     if Double(tvs.count) > 0 {
-#sourceLocation(file: "src/discovery.ts", line: 127)
+#sourceLocation(file: "src/discovery.ts", line: 116)
         return tvs[0]
     }
-#sourceLocation(file: "src/discovery.ts", line: 129)
+#sourceLocation(file: "src/discovery.ts", line: 118)
     return nil
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 133)
+#sourceLocation(file: "src/discovery.ts", line: 122)
 func tvsText(_ tvs: [TvInfo]) -> String {
-#sourceLocation(file: "src/discovery.ts", line: 134)
+#sourceLocation(file: "src/discovery.ts", line: 123)
     if Double(tvs.count) == 0 {
-#sourceLocation(file: "src/discovery.ts", line: 135)
+#sourceLocation(file: "src/discovery.ts", line: 124)
         return "לא נמצאה טלוויזיה. בדקו שהטלוויזיה דולקת ושהטלפון באותה רשת Wi-Fi (ובאייפון: שהותרה גישה לרשת המקומית)."
     }
-#sourceLocation(file: "src/discovery.ts", line: 137)
+#sourceLocation(file: "src/discovery.ts", line: 126)
     return tvs.map({ tv in "\(tv.name) (\(tv.host))" }).joined(separator: "\n")
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 141)
+#sourceLocation(file: "src/discovery.ts", line: 130)
 func findTvs(_ hosts: [String], _ seconds: Double, _ onDone: @escaping ([TvInfo]) -> Void) {
-#sourceLocation(file: "src/discovery.ts", line: 142)
+#sourceLocation(file: "src/discovery.ts", line: 131)
     var targets: [String] = hosts
-#sourceLocation(file: "src/discovery.ts", line: 143)
+#sourceLocation(file: "src/discovery.ts", line: 132)
     if Double(targets.count) == 0 {
-#sourceLocation(file: "src/discovery.ts", line: 144)
+#sourceLocation(file: "src/discovery.ts", line: 133)
         let ip: String? = localIp()
-#sourceLocation(file: "src/discovery.ts", line: 145)
+#sourceLocation(file: "src/discovery.ts", line: 134)
         if ip == nil {
-#sourceLocation(file: "src/discovery.ts", line: 146)
+#sourceLocation(file: "src/discovery.ts", line: 135)
             onDone([])
-#sourceLocation(file: "src/discovery.ts", line: 147)
+#sourceLocation(file: "src/discovery.ts", line: 136)
             return
         }
-#sourceLocation(file: "src/discovery.ts", line: 149)
+#sourceLocation(file: "src/discovery.ts", line: 138)
         targets = hostsAround(ip!)
     }
-#sourceLocation(file: "src/discovery.ts", line: 151)
+#sourceLocation(file: "src/discovery.ts", line: 140)
     var seen: [String] = []
-#sourceLocation(file: "src/discovery.ts", line: 152)
+#sourceLocation(file: "src/discovery.ts", line: 141)
     var locations: [String] = []
-#sourceLocation(file: "src/discovery.ts", line: 153)
+#sourceLocation(file: "src/discovery.ts", line: 142)
     udpSearch(targets, SEARCH_TARGETS.map({ t in searchMessage(t) }), seconds, { from, text in
-#sourceLocation(file: "src/discovery.ts", line: 154)
+#sourceLocation(file: "src/discovery.ts", line: 143)
         let location: String? = locationOf(text)
-#sourceLocation(file: "src/discovery.ts", line: 155)
+#sourceLocation(file: "src/discovery.ts", line: 144)
         if location != nil && !seen.contains(from) {
-#sourceLocation(file: "src/discovery.ts", line: 156)
+#sourceLocation(file: "src/discovery.ts", line: 145)
             seen = seen + [from]
-#sourceLocation(file: "src/discovery.ts", line: 157)
+#sourceLocation(file: "src/discovery.ts", line: 146)
             locations = locations + [location!]
         }
-#sourceLocation(file: "src/discovery.ts", line: 153)
+#sourceLocation(file: "src/discovery.ts", line: 142)
     }, {
-#sourceLocation(file: "src/discovery.ts", line: 160)
+#sourceLocation(file: "src/discovery.ts", line: 149)
         describeAll(locations, [], onDone)
-#sourceLocation(file: "src/discovery.ts", line: 159)
+#sourceLocation(file: "src/discovery.ts", line: 148)
     })
 }
 
-#sourceLocation(file: "src/discovery.ts", line: 164)
+#sourceLocation(file: "src/discovery.ts", line: 153)
 func describeAll(_ locations: [String], _ found: [TvInfo], _ onDone: @escaping ([TvInfo]) -> Void) {
-#sourceLocation(file: "src/discovery.ts", line: 165)
+#sourceLocation(file: "src/discovery.ts", line: 154)
     if Double(locations.count) == 0 {
-#sourceLocation(file: "src/discovery.ts", line: 166)
+#sourceLocation(file: "src/discovery.ts", line: 155)
         onDone(found)
-#sourceLocation(file: "src/discovery.ts", line: 167)
+#sourceLocation(file: "src/discovery.ts", line: 156)
         return
     }
-#sourceLocation(file: "src/discovery.ts", line: 169)
+#sourceLocation(file: "src/discovery.ts", line: 158)
     let location: String = locations[0]
-#sourceLocation(file: "src/discovery.ts", line: 170)
+#sourceLocation(file: "src/discovery.ts", line: 159)
     let rest: [String] = Array(locations[Int(1)..<locations.count])
-#sourceLocation(file: "src/discovery.ts", line: 171)
+#sourceLocation(file: "src/discovery.ts", line: 160)
     httpGet(location, 3, { status, body in
-#sourceLocation(file: "src/discovery.ts", line: 172)
+#sourceLocation(file: "src/discovery.ts", line: 161)
         let tv: TvInfo? = status == 200 ? parseDescription(body, location) : nil
-#sourceLocation(file: "src/discovery.ts", line: 173)
+#sourceLocation(file: "src/discovery.ts", line: 162)
         describeAll(rest, tv != nil ? found + [tv!] : found, onDone)
-#sourceLocation(file: "src/discovery.ts", line: 171)
+#sourceLocation(file: "src/discovery.ts", line: 160)
     })
 }
 
