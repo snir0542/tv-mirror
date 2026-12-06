@@ -3,6 +3,8 @@
 #sourceLocation(file: "src/platform.ios.tsx", line: 4)
 import Foundation
 import Darwin
+import Network
+import QuartzCore
 
 func localIp() -> String? {
     var ifaddr: UnsafeMutablePointer<ifaddrs>?
@@ -89,6 +91,170 @@ func httpGet(_ url: String, _ seconds: Double, _ onDone: @escaping (Double, Stri
 
 func logLine(_ text: String) {
     NSLog("[tvmirror] %@", text)
+}
+
+// MARK: - TCP (Network.framework). State is touched on the main queue only.
+
+
+private var uniConns: [Int: NWConnection] = [:]
+private var uniBacklog: [Int: Int] = [:]
+private var uniAccepted: Set<Int> = []
+private var uniNextConn = 1
+private var uniListener: NWListener?
+private let uniNetQueue = DispatchQueue(label: "tvmirror.net")
+
+private func uniReceive(_ id: Int, _ c: NWConnection, _ onData: @escaping (Double, Bytes) -> Void, _ onClose: @escaping (Double) -> Void) {
+    c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+        DispatchQueue.main.async {
+            if let data = data, !data.isEmpty, uniConns[id] != nil { onData(Double(id), Bytes(data)) }
+            if isComplete || error != nil {
+                if uniConns.removeValue(forKey: id) != nil {
+                    uniAccepted.remove(id)
+                    uniBacklog[id] = nil
+                    c.cancel()
+                    onClose(Double(id))
+                }
+            } else if uniConns[id] != nil {
+                uniReceive(id, c, onData, onClose)
+            }
+        }
+    }
+}
+
+func tcpListen(_ port: Double, _ onAccept: @escaping (Double) -> Void, _ onData: @escaping (Double, Bytes) -> Void,
+               _ onClose: @escaping (Double) -> Void) -> Bool {
+    let params = NWParameters.tcp
+    params.allowLocalEndpointReuse = true
+    guard let p = NWEndpoint.Port(rawValue: UInt16(port)), let listener = try? NWListener(using: params, on: p) else { return false }
+    listener.newConnectionHandler = { c in
+        DispatchQueue.main.async {
+            let id = uniNextConn
+            uniNextConn += 1
+            uniConns[id] = c
+            uniAccepted.insert(id)
+            uniBacklog[id] = 0
+            c.start(queue: uniNetQueue)
+            onAccept(Double(id))
+            uniReceive(id, c, onData, onClose)
+        }
+    }
+    listener.start(queue: uniNetQueue)
+    uniListener = listener
+    return true
+}
+
+func stopListening() {
+    uniListener?.cancel()
+    uniListener = nil
+    for id in uniAccepted {
+        uniConns[id]?.cancel()
+        uniConns[id] = nil
+        uniBacklog[id] = nil
+    }
+    uniAccepted.removeAll()
+}
+
+func tcpConnect(_ host: String, _ port: Double, _ seconds: Double, _ onOpen: @escaping (Double) -> Void,
+                _ onData: @escaping (Double, Bytes) -> Void, _ onClose: @escaping (Double) -> Void) {
+    guard let p = NWEndpoint.Port(rawValue: UInt16(port)) else {
+        DispatchQueue.main.async { onOpen(-1) }
+        return
+    }
+    let c = NWConnection(host: NWEndpoint.Host(host), port: p, using: .tcp)
+    var done = false
+    c.stateUpdateHandler = { state in
+        DispatchQueue.main.async {
+            switch state {
+            case .ready:
+                if done { return }
+                done = true
+                let id = uniNextConn
+                uniNextConn += 1
+                uniConns[id] = c
+                uniBacklog[id] = 0
+                onOpen(Double(id))
+                uniReceive(id, c, onData, onClose)
+            case .failed(_), .waiting(_):
+                if !done {
+                    done = true
+                    c.cancel()
+                    onOpen(-1)
+                }
+            default:
+                break
+            }
+        }
+    }
+    c.start(queue: uniNetQueue)
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+        if !done {
+            done = true
+            c.cancel()
+            onOpen(-1)
+        }
+    }
+}
+
+func tcpSend(_ conn: Double, _ data: Bytes) {
+    let id = Int(conn)
+    guard let c = uniConns[id] else { return }
+    let n = data.count
+    uniBacklog[id, default: 0] += n
+    c.send(content: Data(data), completion: .contentProcessed { _ in
+        DispatchQueue.main.async {
+            if let b = uniBacklog[id] { uniBacklog[id] = b - n }
+        }
+    })
+}
+
+func tcpBacklog(_ conn: Double) -> Double {
+    Double(uniBacklog[Int(conn)] ?? 0)
+}
+
+func tcpClose(_ conn: Double) {
+    let id = Int(conn)
+    guard let c = uniConns[id] else { return }
+    uniConns[id] = nil
+    uniBacklog[id] = nil
+    uniAccepted.remove(id)
+    c.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in c.cancel() })
+}
+
+// MARK: - time and storage
+
+func after(_ seconds: Double, _ run: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { run() }
+}
+
+/** The host clock: the clock ReplayKit's sample times and the encoders use. */
+func nowSeconds() -> Double {
+    CACurrentMediaTime()
+}
+
+func loadText(_ key: String) -> String? {
+    UserDefaults.standard.string(forKey: "tvmirror." + key)
+}
+
+func saveText(_ key: String, _ value: String) {
+    UserDefaults.standard.set(value, forKey: "tvmirror." + key)
+}
+
+// MARK: - the capture side: the broadcast extension sets these hooks
+
+var uniKeyframeHook: () -> Void = {}
+var uniBitrateHook: (Double) -> Void = { _ in }
+var uniFinishHook: (String) -> Void = { _ in }
+
+func requestKeyframe() {
+    uniKeyframeHook()
+}
+
+func setBitrate(_ bitsPerSecond: Double) {
+    uniBitrateHook(bitsPerSecond)
+}
+
+func finishMirroring(_ message: String) {
+    uniFinishHook(message)
 }
 #sourceLocation()
 #else
