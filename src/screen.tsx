@@ -3,6 +3,7 @@
 
 import { Button, Column, Text, useState } from 'uni'
 import { findTvs, tvsText } from './discovery'
+import { MirrorButton } from './mirrorbutton'
 
 export function MirrorScreen() {
   const [status, setStatus] = useState<string>('')
@@ -27,6 +28,8 @@ export function MirrorScreen() {
         חיפוש טלוויזיות
       </Button>
       <Text>{status}</Text>
+      <MirrorButton />
+      <Text style="caption">בפעם הראשונה הטלוויזיה תשאל אם לאפשר את הטלפון: אשרו בשלט.</Text>
     </Column>
   )
 }

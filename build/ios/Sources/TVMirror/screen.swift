@@ -2,44 +2,49 @@
 import Foundation
 import SwiftUI
 
-#sourceLocation(file: "src/screen.tsx", line: 7)
+#sourceLocation(file: "src/screen.tsx", line: 8)
 struct MirrorScreen: View {
     @State var status: String = ""
     @State var searching: Bool = false
 
     var body: some View {
-#sourceLocation(file: "src/screen.tsx", line: 12)
-        VStack(spacing: 20) {
 #sourceLocation(file: "src/screen.tsx", line: 13)
+        VStack(spacing: 20) {
+#sourceLocation(file: "src/screen.tsx", line: 14)
             Text("TV Mirror")
             .font(.title.bold())
-#sourceLocation(file: "src/screen.tsx", line: 14)
+#sourceLocation(file: "src/screen.tsx", line: 15)
             Text("משקפים את מסך הטלפון לטלוויזיה בדפדפן שלה")
             .font(.caption).foregroundStyle(.secondary)
-#sourceLocation(file: "src/screen.tsx", line: 15)
+#sourceLocation(file: "src/screen.tsx", line: 16)
             Button {
-#sourceLocation(file: "src/screen.tsx", line: 19)
-                searching = true
 #sourceLocation(file: "src/screen.tsx", line: 20)
+                searching = true
+#sourceLocation(file: "src/screen.tsx", line: 21)
                 status = "מחפש טלוויזיות ברשת..."
-#sourceLocation(file: "src/screen.tsx", line: 21)
-                findTvs([], 2, { tvs in
 #sourceLocation(file: "src/screen.tsx", line: 22)
-                    searching = false
+                findTvs([], 2, { tvs in
 #sourceLocation(file: "src/screen.tsx", line: 23)
+                    searching = false
+#sourceLocation(file: "src/screen.tsx", line: 24)
                     status = tvsText(tvs)
-#sourceLocation(file: "src/screen.tsx", line: 21)
+#sourceLocation(file: "src/screen.tsx", line: 22)
                 })
-#sourceLocation(file: "src/screen.tsx", line: 15)
+#sourceLocation(file: "src/screen.tsx", line: 16)
             } label: {
                 Text("חיפוש טלוויזיות")
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(searching)
-#sourceLocation(file: "src/screen.tsx", line: 29)
+#sourceLocation(file: "src/screen.tsx", line: 30)
             Text(status)
-#sourceLocation(file: "src/screen.tsx", line: 12)
+#sourceLocation(file: "src/screen.tsx", line: 31)
+            MirrorButton()
+#sourceLocation(file: "src/screen.tsx", line: 32)
+            Text("בפעם הראשונה הטלוויזיה תשאל אם לאפשר את הטלפון: אשרו בשלט.")
+            .font(.caption).foregroundStyle(.secondary)
+#sourceLocation(file: "src/screen.tsx", line: 13)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

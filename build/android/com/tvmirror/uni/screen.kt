@@ -13,18 +13,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// src/screen.tsx:7
+// src/screen.tsx:8
 @Composable
 fun MirrorScreen() {
     var status by remember { mutableStateOf<String>("") }
     var searching by remember { mutableStateOf<Boolean>(false) }
-    // src/screen.tsx:12
+    // src/screen.tsx:13
     Column(modifier = Modifier.fillMaxSize().padding((24.0).dp), verticalArrangement = Arrangement.spacedBy((20.0).dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        // src/screen.tsx:13
-        Text(text = "TV Mirror", modifier = Modifier, style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold))
         // src/screen.tsx:14
-        Text(text = "משקפים את מסך הטלפון לטלוויזיה בדפדפן שלה", modifier = Modifier, style = TextStyle(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = "TV Mirror", modifier = Modifier, style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold))
         // src/screen.tsx:15
+        Text(text = "משקפים את מסך הטלפון לטלוויזיה בדפדפן שלה", modifier = Modifier, style = TextStyle(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // src/screen.tsx:16
         Button(onClick = {
             searching = true
             status = "מחפש טלוויזיות ברשת..."
@@ -35,7 +35,11 @@ fun MirrorScreen() {
         }, modifier = Modifier, enabled = !(searching)) {
             Text(text = "חיפוש טלוויזיות")
         }
-        // src/screen.tsx:29
+        // src/screen.tsx:30
         Text(text = status, modifier = Modifier, style = TextStyle(fontSize = 17.sp))
+        // src/screen.tsx:31
+        MirrorButton()
+        // src/screen.tsx:32
+        Text(text = "בפעם הראשונה הטלוויזיה תשאל אם לאפשר את הטלפון: אשרו בשלט.", modifier = Modifier, style = TextStyle(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
